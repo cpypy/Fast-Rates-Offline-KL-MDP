@@ -1,0 +1,2305 @@
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage[preprint]{aaai2027}
+\usepackage[hyphens]{url}  % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm}  % DO NOT CHANGE THIS
+\usepackage{natbib}  % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\frenchspacing  % DO NOT CHANGE THIS
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools,bm}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{booktabs}
+
+\pdfinfo{
+/TemplateVersion (2027.2)
+}
+
+\setcounter{secnumdepth}{2}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+% === Macros (inlined from macros.tex) ===
+\newcommand{\cS}{\mathcal S}
+\newcommand{\cA}{\mathcal A}
+\newcommand{\Aref}{\mathcal A^{\mathrm{ref}}}
+\newcommand{\cX}{\mathcal X}
+\newcommand{\cD}{\mathcal D}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\kl}{\operatorname{kl}}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\spanop}{\operatorname{span}}
+\newcommand{\piref}{\pi^{\mathrm{ref}}}
+\newcommand{\pistar}{\pi^\star}
+\newcommand{\pihat}{\widehat\pi}
+\newcommand{\Qstar}{Q^\star}
+\newcommand{\Vstar}{V^\star}
+\newcommand{\Qhat}{\widehat Q}
+\newcommand{\Vhat}{\widehat V}
+\newcommand{\rhat}{\widehat r}
+\newcommand{\Phat}{\widehat P}
+\newcommand{\Gctr}{\Gamma}
+\newcommand{\Dctr}{\Gamma_{\mathrm{MDP}}}
+\newcommand{\kvis}{\kappa_{\mathrm{vis}}}
+\newcommand{\Crow}{C_{\mathrm{row}}}
+\newcommand{\Csp}{C_{\mathrm{sp}}}
+\newcommand{\Xstar}{\mathcal X_\star}
+\newcommand{\Xobs}{\mathcal X_{\mathrm{obs}}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1\right\rvert}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\loss}{\mathcal L}
+
+\title{Fast Rates for Offline KL Regularized Markov Decision Processes}
+\author{
+    Pengyu Chen,
+    Minye Huang,
+    Wenyu Yuan,
+    Haozhuo Zheng,
+    Yang Liu\corresponding
+}
+\affiliations{
+    Harbin Institute of Technology\\
+    chenpengyu02@foxmail.com, 2212131772@qq.com, 605960181@qq.com,\\
+    24b903065@stu.hit.edu.cn, liuyang@hit.edu.cn
+}
+
+\begin{document}
+\maketitle
+
+% === Abstract ===
+\begin{abstract}
+Recent work shows that KL regularization can give a $1/n$ rate for policy loss
+in offline contextual bandits. It is unclear whether the same rate holds for
+the empirical soft policy in offline Markov decision processes (MDPs), where an error in an estimated
+reward or transition can affect decisions at several steps. We study
+finite horizon tabular MDPs with unknown
+rewards and transitions. We estimate both from offline trajectories and use
+the estimates in the KL regularized Bellman equations. When the data cover
+every state-action pair used by the regularized optimal policy, we prove that the $1/n$
+rate still holds. More precisely, we define a quantity $\Gctr$, which depends
+on the MDP and the data coverage, and prove that $n$ times the expected policy
+loss converges to half the product of $\Gctr$ and the inverse KL weight $\eta$. The value of $\Gctr$ can grow linearly with the
+horizon $H$ on some MDPs and quadratically in the worst case. For finite $n$,
+under the stated coverage and sample size conditions, we give a
+high probability loss bound. We also construct a data based check that
+certifies the local KL condition required by this bound. This gives a
+conservative rule for choosing the KL parameter: select the largest candidate
+$\eta$ that passes the check. Experiments support the $1/n$ rate, the predicted
+dependence on $H$, and this choice of $\eta$.
+\end{abstract}
+
+\begin{links}
+    \link{Code and extended version}{https://github.com/cpypy/Fast-Rates-Offline-KL-MDP}
+\end{links}
+
+% === Section 1: Introduction ===
+\section{Introduction}
+
+KL regularization keeps a learned policy close to a fixed reference policy and is widely used in regularized control, offline reinforcement learning, and reinforcement learning from human feedback (RLHF), which optimizes reward under a KL penalty toward a supervised fine-tuned reference \citep{neu2017unified,geist2019regularized,uehara2023minimaxsoftq,ouyang2022training,rafailov2023direct}. Recent analyses of KL regularized contextual bandits show that it can also improve statistical efficiency. Local KL curvature makes policy loss depend on the square of a small reward estimation error. As a result, a reward error of order $n^{-1/2}$ can lead to a policy loss of order $n^{-1}$, known as a fast rate \citep{zhao2024sharp,zhao2026sharpfdiv,zhao2026forwardkl,ji2026optimal}.
+
+Whether KL curvature yields the same fast rate for the empirical soft policy in a multistep offline Markov decision process (MDP) is unclear. An error in an estimated reward or transition can affect Q-values and action choices over several steps. A contextual bandit has only one decision, so this multistep effect is absent. Prior work studies how many samples are needed for offline soft-Q learning with function approximation and partial coverage \citep{uehara2023minimaxsoftq,liu2026partialcoverage}. We study a different question in finite horizon tabular MDPs. We estimate rewards and transitions from offline trajectories and use them in the KL regularized Bellman equations to compute a soft policy. Our goal is to identify the leading term of this policy's loss. Specifically, we ask whether the loss scales as $1/n$ and how its leading term grows with $H$.
+
+We give a sharp answer to both questions. When the offline data cover the
+state-action pairs used by the optimal policy, the $1/n$ fast rate continues
+to hold in finite horizon MDPs. We characterize its exact leading term and
+show how it depends on the MDP and data coverage. This term can grow linearly
+with $H$ on some problems and quadratically in the worst case. Under the stated
+coverage and sample size conditions, we also give a finite sample loss bound.
+A check computed from the offline data certifies the local KL condition
+required by this bound. This gives a conservative rule: choose the largest
+candidate $\eta$ that passes the check. Our experiments support the predicted
+$1/n$ rate and horizon dependence and illustrate this rule.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{figures/theory_overview.pdf}
+    \caption{Overview of the analysis. Offline data are used to compute the
+    empirical soft policy. Comparing it with $\pi^\star$ defines the policy
+    loss. Combining KL curvature with the Q-error analysis gives the exact
+    $1/n$ rate. Bounding $\Gamma$ gives the horizon result. The finite sample
+    guarantee provides the locality check used to choose $\eta$.}
+    \label{fig:theory-overview}
+\end{figure*}
+
+\noindent Our main contributions are as follows.
+\begin{itemize}
+    \item \textbf{Exact fast rate.}
+    We identify a problem dependent parameter $\Gctr$ and prove
+    \[
+        \lim_{n\to\infty}
+        n\,\E_{\mathcal D}[\loss(\pihat)]
+        = \frac{\eta\Gctr}{2}.
+    \]
+    This gives the exact leading term of the policy loss, rather than only its
+    rate.
+
+    \item \textbf{Horizon dependence.}
+    We show that $\Gctr$ can grow linearly with $H$ on some MDPs and
+    quadratically in the worst case. This characterizes the extra cost caused
+    by multistep decisions.
+
+    \item \textbf{Finite sample guidance.}
+    Under the stated coverage and sample size conditions, we prove a loss
+    bound with leading term $\widetilde O(\eta e^c\Gctr/n)$. A data based
+    check certifies the local KL condition and provides a conservative rule
+    for choosing $\eta$. Experiments test these predictions.
+\end{itemize}
+
+% === Section 2: Related Work ===
+\section{Related Work}
+
+\paragraph{Offline reinforcement learning.}
+Offline reinforcement learning optimizes a policy using a previously collected dataset. A learned policy may select out-of-distribution actions and overestimate their values. Existing methods mainly address this problem in two ways. Pessimistic methods penalize uncertain value or Q estimates \citep{kumar2020cql,jin2021pessimism,shi2022pessimistic}. Behavior regularized methods constrain the learned policy toward actions supported by the data \citep{fujimoto2019bcq,fujimoto2021td3bc}. Theoretical work has established finite sample guarantees under different data coverage conditions, including results for model-based offline RL and soft-Q learning \citep{yin2021instance,li2024modelbased,zhan2022singlepolicy,uehara2023minimaxsoftq,liu2026partialcoverage}. Unlike these works, we obtain the exact leading term of the policy loss for the empirical KL regularized soft policy and show how it depends on the horizon.
+
+\paragraph{KL regularization and fast rates.}
+KL regularization keeps a policy close to a reference policy and has been widely studied in reinforcement learning \citep{neu2017unified,geist2019regularized,vieillard2020leverage}. Fast rates are also known for unregularized offline RL under margin conditions \citep{hu2025fast}; their mechanism differs from the KL curvature studied here. Recent work proves $1/n$ fast rates for KL regularized contextual bandits \citep{zhao2024sharp,zhao2026sharpfdiv,zhao2026forwardkl,ji2026optimal}. Contextual bandits have only one decision step and do not face multistep error propagation or trajectory-level dependence, where preserving shared action-wise $Q$-error cancellations across Bellman backups is key to sharp constants. Concurrent work proves $1/n$ upper bounds for learning Nash equilibria in offline KL regularized zero-sum and Markov games \citep{zhang2026beyondpessimism,chen2026markovgames}. Specializing those results to a trivial one-action opponent yields a $1/n$ rate upper bound for single-agent MDPs under their assumptions, whereas we derive the exact asymptotic leading loss $\eta\Gctr/(2n)$ for the empirical soft policy and establish its tight $H$-to-$H^2$ horizon dependence with a matching minimax lower bound.
+
+% === Section 3: Preliminaries ===
+\section{Preliminaries}
+
+We consider a finite horizon tabular MDP with finite state space $\cS$, finite action space $\cA$, and horizon $H$. The initial state satisfies $S_1\sim\rho$. At step $h$, the agent observes $S_h$, chooses $A_h$, receives a reward $R_h\in[0,1]$, and moves to $S_{h+1}$. Given $S_h=s$ and $A_h=a$, the pair $(R_h,S_{h+1})$ follows an unknown joint distribution $K_h(\cdot,\cdot\mid s,a)$. The reward and next state may be dependent. We define the mean reward and the
+next state distribution by $r_h(s,a)=\E[R_h\mid S_h=s,A_h=a]$ and
+$P_h(s'\mid s,a)=\Prb(S_{h+1}=s'\mid S_h=s,A_h=a)$ for $s'\in\cS$. We denote
+this MDP by $M=(\cS,\cA,H,\rho,\{K_h\}_{h=1}^H)$. Let $\piref$ be a fixed
+reference policy. For every $h,s$, define its nonempty action support by
+$\Aref_h(s)=\{a\in\cA:\pi_h^{\rm ref}(a\mid s)>0\}$.
+A time dependent Markov policy is a sequence
+$\pi=(\pi_1,\ldots,\pi_H)$, where $\pi_h(a\mid s)$ is the probability of
+choosing action $a$ in state $s$ at step $h$. We consider policies satisfying
+$\pi_h(a\mid s)=0$ for $a\notin\Aref_h(s)$. For such a policy, define the
+KL regularized objective
+\begin{equation}
+J_\eta(\pi)=\E_\pi\sum_{h=1}^H\left[r_h(S_h,A_h)-\eta^{-1}\log\frac{\pi_h(A_h\mid S_h)}{\pi_h^{\rm ref}(A_h\mid S_h)}\right].
+\label{eq:objective}
+\end{equation}
+Let $\pistar$ maximize $J_\eta$ over this policy class. Define the
+regularized policy loss by $\loss(\pi)=J_\eta(\pistar)-J_\eta(\pi)$.
+When comparing different MDPs, we add the subscript $M$ and write $J_{\eta,M}$, $\pi_M^\star$, and $\loss_M(\pi)$. A smaller $\eta$ gives a larger KL penalty and stronger regularization. Note that both $J_\eta$ and $\pistar$ depend on $\eta$, so a $1/n$ rate for $\loss(\pihat)$ measures convergence to the regularized optimum rather than the unregularized return $J_0(\pi)=\E_\pi\sum_{h=1}^H r_h(S_h,A_h)$. For any comparator $\pi_0^\star$ supported on $\Aref$, since the trajectory KL $K(\pi)=\E_\pi\sum_{h=1}^H\log(\pi_h(A_h\mid S_h)/\pi_h^{\rm ref}(A_h\mid S_h))\ge 0$, we have $J_0(\pi_0^\star)-J_0(\pihat)\le \loss(\pihat)+K(\pi_0^\star)/\eta$, separating statistical estimation loss from a $1/\eta$ regularization bias. We define the expected next state value by $(P_hV_{h+1}^\star)(s,a)=\E[V_{h+1}^\star(S_{h+1})\mid S_h=s,A_h=a]$.
+The optimal soft Q- and value functions satisfy \citep{geist2019regularized}
+\begin{align}
+Q_h^\star(s,a)&=r_h(s,a)+(P_hV_{h+1}^\star)(s,a),\nonumber\\
+V_h^\star(s)&=\eta^{-1}\log\sum_{a\in\Aref_h(s)}\pi_h^{\rm ref}(a\mid s)e^{\eta Q_h^\star(s,a)},
+\label{eq:soft-bellman}
+\end{align}
+with $V_{H+1}^\star=0$, and
+\begin{equation}
+\pi_h^\star(a\mid s)=\pi_h^{\rm ref}(a\mid s)e^{\eta(Q_h^\star(s,a)-V_h^\star(s))}.
+\label{eq:soft-policy}
+\end{equation}
+Thus $\pi_h^\star(\cdot\mid s)$ has support $\Aref_h(s)$.
+
+The offline dataset $\cD$ contains $n$ independent trajectories collected under an unknown behavior policy. In each trajectory, the initial state satisfies $S_1\sim\rho$. To simplify notation, write $x=(h,s,a)$ and call it a row of the tabular model. Define the behavior row probability, optimal state occupancy, and optimal row occupancy by $\mu_h(s,a)=\Prb_{\rm beh}(S_h=s,A_h=a)$, $\nu_h^\star(s)=\Prb_{\pistar}(S_h=s)$, and $d_h^\star(s,a)=\nu_h^\star(s)\pi_h^\star(a\mid s)$.
+Here, $\mu_h(s,a)$ is the probability that a behavior trajectory visits $(s,a)$ at step $h$. The quantity $\nu_h^\star(s)$ is the probability that the optimal policy reaches state $s$ at step $h$, and $d_h^\star(s,a)$ is the probability that it visits $(s,a)$ at that step.
+We require the behavior distribution to assign positive probability to every state-action row that the optimal policy may visit:
+\begin{equation}
+d_h^\star(s,a)>0
+\quad\Longrightarrow\quad
+\mu_h(s,a)>0.
+\label{eq:target-support}
+\end{equation}
+We call this condition target support coverage. Since $\pistar$ is positive on
+$\Aref_h(s)$, it requires positive behavior probability on every
+reference-supported action at states reachable under $\pistar$ (and thus on
+every reachable state-action pair whenever $\piref$ has full action support). To measure the strength of this coverage, define
+\begin{equation}
+\Crow=\max_{x:d_x^\star>0}\mu_x^{-1},\qquad
+\Csp=\max_{x:d_x^\star>0}\frac{d_x^\star}{\mu_x}.
+\label{eq:coverage}
+\end{equation}
+Here, $\Crow$ is the inverse of the smallest behavior probability among the rows visited by the optimal policy. The standard single policy coefficient $\Csp$ compares the probability of visiting each such row under the optimal and behavior policies. Since $d_x^\star\le 1$, we have $\Csp\le\Crow$. Moreover, $\E[N_x]=n\mu_x$, so every row visited by the optimal policy has expected count at least $n/\Crow$.
+
+\paragraph{Learner.}
+Let $N_x$ be the number of visits to row $x$ in the offline dataset. For
+rows with $a\in\Aref_h(s)$, if $N_x>0$, let $\rhat_x$ be the sample mean
+reward and let $\Phat_x$ be the empirical distribution of the observed next
+states. If $N_x=0$, set $\rhat_x=0$ and let $\Phat_x$ be a fixed probability
+distribution. Rows outside the reference support are not used. Replace $r_h$
+and $P_h$ in the soft Bellman equations with these estimates. Starting from
+$\Vhat_{H+1}=0$, compute backward in time:
+\begin{align}
+\Qhat_h&=\rhat_h+\Phat_h\Vhat_{h+1},\nonumber\\
+\Vhat_h(s)&=\eta^{-1}\log\sum_{a\in\Aref_h(s)}\pi_h^{\rm ref}(a\mid s)e^{\eta\Qhat_h(s,a)},\nonumber\\
+\pihat_h(a\mid s)&=\pi_h^{\rm ref}(a\mid s)e^{\eta(\Qhat_h(s,a)-\Vhat_h(s))}.
+\label{eq:plugin}
+\end{align}
+We call the resulting policy $\pihat$ the empirical soft policy. It is
+computed from $\cD$, $\piref$, and $\eta$, and its support is
+$\Aref_h(s)$ at every $h,s$. In this tabular setting, the backward update
+\eqref{eq:plugin} coincides with least-squares fitted soft Q-learning.
+
+\begin{algorithm}[t]
+\caption{Empirical soft policy}
+\label{alg:plugin}
+\begin{algorithmic}[1]
+\REQUIRE Offline trajectories $\cD$, $\piref$, inverse temperature $\eta$
+\STATE Compute $N_x,\rhat_x,\Phat_x$ for reference supported rows
+\STATE Set $\Vhat_{H+1}=0$
+\FOR{$h=H,H-1,\ldots,1$}
+\STATE $\Qhat_h\leftarrow\rhat_h+\Phat_h\Vhat_{h+1}$
+\STATE Compute $\Vhat_h$ and $\pihat_h$ by \eqref{eq:plugin}
+\ENDFOR
+\STATE Optionally compute $\widehat L_{\rm ACI}$ as described in
+Section~\ref{sec:locality-check}
+\RETURN $\pihat$ and $\widehat L_{\rm ACI}$
+\end{algorithmic}
+\end{algorithm}
+
+% === Section 4: Theory ===
+\section{Theory}
+\label{sec:theory}
+
+Our analysis has three parts and follows Figure~\ref{fig:theory-overview}.
+First, for the empirical soft policy computed from the offline data, we prove
+the exact fast rate limit
+\(\lim_{n\to\infty}n\E_{\cD}[\loss(\pihat)]=\eta\Gctr/2\), where \(\Gctr\) is a
+parameter determined by the MDP and data coverage. Second, we prove
+\(\Gctr\le\Crow H^2\) and show that the quadratic horizon dependence is tight.
+Third, under the stated coverage and sample size conditions, we prove a
+finite sample loss bound whose leading term is
+\(\widetilde O(\eta e^c\Gctr/n)\). A data based check certifies the local KL
+condition and provides a conservative rule for choosing \(\eta\).
+
+\subsection{Q Errors and the Exact \(1/n\) Rate}
+
+Let \(e_h(s,a)=\Qhat_h(s,a)-Q_h^\star(s,a)\).
+Define its total variance across actions by
+\begin{equation}
+\norm{e}_{\rm ctr,\star}^2
+=\sum_{h=1}^H\E_{S_h\sim \nu_h^\star}
+\Var_{A_h\sim\pi_h^\star(\cdot\mid S_h)}e_h(S_h,A_h).
+\label{eq:centered-norm}
+\end{equation}
+Errors shared by all reference supported actions at the same state make no
+contribution to this quantity. Also define
+\begin{align}
+\norm{e}_{\infty,\star}
+&=\max_{\substack{h,s:\nu_h^\star(s)>0\\a\in\Aref_h(s)}}
+\abs{e_h(s,a)},\nonumber\\
+B_\star(e)
+&=\eta\sum_{h=1}^H
+\max_{s:\nu_h^\star(s)>0}
+\spanop_{a\in\Aref_h(s)} e_h(s,a).
+\label{eq:locality-measure}
+\end{align}
+
+\begin{proposition}[Q-error differences and KL geometry]
+\label{prop:geometry}
+For any \(\Qhat\) and its corresponding reference weighted softmax policy
+\(\pihat\),
+\begin{equation}
+\loss(\pihat)
+\le \frac{\eta e^{B_\star(e)}}2\norm{e}_{\rm ctr,\star}^2.
+\label{eq:geometry}
+\end{equation}
+For every fixed MDP and \(\eta>0\), there is a finite constant \(C\) such
+that, whenever \(\norm{e}_{\infty,\star}\le1\),
+\begin{equation}
+\left|
+\loss(\pihat)-\frac{\eta}{2}\norm{e}_{\rm ctr,\star}^2
+\right|
+\le C\norm{e}_{\infty,\star}^3.
+\label{eq:geometry-expansion-main}
+\end{equation}
+\end{proposition}
+
+Our goal in this subsection is to analyze the policy loss
+\(\loss(\pihat)\). Equation~\eqref{eq:geometry} bounds this loss using the
+Q-error \(e=\Qhat-\Qstar\). A second order expansion at \(e=0\) gives
+\eqref{eq:geometry-expansion-main}. It shows that, as \(e\) approaches zero,
+the leading term of the policy loss is
+\(\frac{\eta}{2}\norm{e}_{\rm ctr,\star}^2\). Therefore, determining the
+leading term of \(\E_{\cD}[\loss(\pihat)]\) reduces to determining the leading
+term of \(\E_{\cD}\norm{e}_{\rm ctr,\star}^2\). We next define \(\Gctr\) and
+prove below that
+\(\E_{\cD}\norm{e}_{\rm ctr,\star}^2=\Gctr/n+o(n^{-1})\).
+
+Specifically, \(\Gctr\) is defined as
+\begin{equation}
+\Gctr
+=\sum_{x:w_x>0}\frac{w_x\sigma_x^2}{\mu_x}.
+\label{eq:information}
+\end{equation}
+In this formula, \(x=(t,s,a)\) denotes a state-action row. The quantity
+\(\sigma_x^2\) is the variance of one Bellman target observed at row \(x\).
+The quantity \(\mu_x\) is the probability that one behavior trajectory visits
+this row. The weight \(w_x\) measures how much action choices at the current
+and earlier steps change the probability of reaching this row. We define
+these three quantities formally below.
+
+\paragraph{Bellman target variance.}
+Fix a row \(x=(t,s,a)\). One visit to this row produces
+\((R,S')\sim K_t(\cdot,\cdot\mid s,a)\). Define the corresponding
+Bellman target and its variance by
+\begin{equation}
+Y_x^\star=R+V_{t+1}^\star(S'),
+\qquad
+\sigma_x^2=\Var(Y_x^\star).
+\label{eq:sigma}
+\end{equation}
+Since \(\E[Y_x^\star]=Q_t^\star(s,a)\), we also have
+\(\sigma_x^2=\E[(Y_x^\star-Q_t^\star(s,a))^2]\). Thus, \(\sigma_x^2\)
+measures how much a single Bellman target varies around \(Q_t^\star(s,a)\).
+
+\paragraph{Behavior coverage.}
+The quantity \(\mu_x=\Prb_{\rm beh}(S_t=s,A_t=a)\), defined above, is the
+probability that one behavior trajectory visits row \(x\). Hence
+\(1/\mu_x\) measures the sampling cost of that row.
+
+\paragraph{Effect of actions on future visits.}
+Define
+\begin{align}
+w_x
+&=\sum_{h=1}^t\E_{S_h\sim\nu_h^\star}\nonumber\\
+&\quad\Var_{A_h\sim\pi_h^\star}
+\left[
+\Prb_{P,\pistar}(S_t=s,A_t=a\mid S_h,A_h)
+\right].
+\label{eq:w}
+\end{align}
+The conditional probability is the chance of reaching row \(x\) after an
+action is chosen at step \(h\). Thus \(w_x\) measures how much current and
+earlier action choices affect the probability of reaching \(x\).
+
+Each row contributes \(w_x\sigma_x^2/\mu_x\) to \(\Gctr\). Therefore,
+\(\Gctr\) combines Bellman target noise, behavior coverage, and the effect of
+each row on differences in Q-errors across actions.
+
+\begin{proposition}[Exact leading Q-error variance]
+\label{prop:centered-error-limit}
+Fix a finite MDP, a behavior distribution, and \(\eta>0\). Under the
+reference-support setup in Section~3, assume that the behavior distribution
+satisfies target support coverage. For the empirical soft Q-function,
+\begin{equation}
+\lim_{n\to\infty}n\E_{\cD}\norm{e}_{\rm ctr,\star}^2=\Gctr.
+\label{eq:centered-error-limit-main}
+\end{equation}
+Equivalently,
+\(\E_{\cD}\norm{e}_{\rm ctr,\star}^2=\Gctr/n+o(n^{-1})\).
+\end{proposition}
+
+Combining Proposition~\ref{prop:centered-error-limit} with the KL expansion
+in Proposition~\ref{prop:geometry} gives the policy loss limit.
+
+\begin{theorem}[Exact \(1/n\) policy loss limit]
+\label{thm:asymptotic}
+Under the assumptions of Proposition~\ref{prop:centered-error-limit},
+\begin{equation}
+\lim_{n\to\infty}n\E_{\cD}[\loss(\pihat)]
+=\frac{\eta}{2}\Gctr.
+\label{eq:asymptotic-constant}
+\end{equation}
+\end{theorem}
+
+Complete proofs and experimental details are given in Appendices~\ref{app:setting}--\ref{app:experiments}. Proposition~\ref{prop:centered-error-limit} states that
+\(\E_{\cD}\norm{e}_{\rm ctr,\star}^2=\Gctr/n+o(n^{-1})\).
+Combining this result with the local KL expansion in
+Proposition~\ref{prop:geometry} gives
+\(\E_{\cD}[\loss(\pihat)]=\eta\Gctr/(2n)+o(n^{-1})\).
+Thus, \(\Gctr\) determines the exact leading constant of the \(1/n\)
+policy loss.
+
+\subsection{Horizon Dependence}
+
+The factor \(1/\mu_x\) in \(\Gctr\) comes from behavior coverage. To study
+the dependence on \(H\) separately from this coverage factor, define
+\begin{equation}
+\Dctr=\sum_xw_x\sigma_x^2,
+\qquad
+\kvis=\frac{\Dctr}{H}.
+\label{eq:mdp-parameter}
+\end{equation}
+On the target support, \(1\le 1/\mu_x\le\Crow\). Therefore,
+\(\Dctr\le\Gctr\le\Crow\Dctr\). In particular, when
+\(\Crow=O(1)\), \(\Gctr\) and \(\Dctr\) have the same dependence on \(H\).
+
+\begin{proposition}[Bounds for the leading parameter]
+\label{prop:parameter-bounds}
+Under target support coverage,
+\begin{align}
+\Dctr&\le H^2,
+\qquad \kvis\le H,\nonumber\\
+\Dctr\le\Gctr&\le\Crow\Dctr
+=\Crow H\kvis
+\le\Crow H^2.
+\label{eq:structure-envelope}
+\end{align}
+\end{proposition}
+
+Proposition~\ref{prop:parameter-bounds} shows that \(\Dctr\le H^2\), and
+hence \(\Gctr\le\Crow H^2\). More precisely,
+\(\Gctr\le\Crow H\kvis\). Thus, \(\kvis=O(1)\) gives linear dependence on
+\(H\), while \(\kvis=\Theta(H)\) gives quadratic dependence. We also
+construct a family of MDPs with constant coverage for which
+\(\Gctr=\Theta(H^2)\) and the policy loss is \(\Omega(\eta H^2/n)\). This
+example shows that the quadratic dependence on \(H\) is tight.
+
+\subsection{Finite Sample Rate and a Locality Check from Data}
+\label{sec:locality-check}
+
+The finite error bound in Proposition~\ref{prop:geometry} contains the factor
+\(e^{B_\star(e)}\), where \(e=\Qhat-\Qstar\). To keep this factor bounded, we
+need \(B_\star(e)\le c\) for a fixed constant \(c\). However, \(\Qstar\) is
+unknown, so this condition cannot be checked directly. We construct
+an upper bound \(\widehat L_{\rm ACI}\) using only the offline data.
+
+Define the states whose reference supported actions are all observed by
+\[
+\widehat{\mathcal S}_h
+=\left\{s:N_{(h,s,a)}>0\text{ for every }a\in\Aref_h(s)\right\}.
+\]
+For each \(s\in\widehat{\mathcal S}_h\), we construct reward and transition
+confidence sets and use lower and upper soft Bellman equations to compute
+\(\underline Q_h\) and \(\overline Q_h\). At an incomplete state
+\(s\notin\widehat{\mathcal S}_h\), we use the valid coarse interval
+\(0\le V_h^\star(s),\Vhat_h(s)\le H-h+1\) in the preceding Bellman backup.
+Reward confidence sets use Hoeffding radii, transition confidence sets use the
+multinomial \(L_1\) radius, and a union bound is taken over all rows. For
+\(s\in\widehat{\mathcal S}_h\), define
+\begin{align}
+W_h(s)
+&=\max_{a\in\Aref_h(s)}\bigl\{\Qhat_h(s,a)-\underline Q_h(s,a)\bigr\}\nonumber\\
+&\quad-\min_{a\in\Aref_h(s)}\bigl\{\Qhat_h(s,a)-\overline Q_h(s,a)\bigr\},\nonumber\\
+\widehat L_{\rm ACI}
+&=\eta\sum_{h=1}^H\max_{s\in\widehat{\mathcal S}_h}W_h(s).
+\label{eq:locality-check}
+\end{align}
+If \(\widehat{\mathcal S}_h\) is empty for some \(h\), the corresponding
+maximum and \(\widehat L_{\rm ACI}\) are defined as \(+\infty\). On the row
+confidence and target-row count events, every state reached by \(\pistar\)
+belongs to \(\widehat{\mathcal S}_h\), and
+\(B_\star(\Qhat-\Qstar)\le\widehat L_{\rm ACI}\).
+
+\begin{theorem}[Finite sample fast rate]
+\label{thm:finite-local}
+Suppose target support coverage holds and
+\[
+n\ge8\Crow\log\frac{3H|\cS||\cA|}{\delta}.
+\]
+Let \(\iota=\log(6/\delta)\), and compute \(\widehat L_{\rm ACI}\) using
+confidence parameter \(\delta/3\). Then, with probability at least
+\(1-\delta\),
+\begin{equation}
+B_\star(\Qhat-\Qstar)\le\widehat L_{\rm ACI}.
+\label{eq:aci-locality-valid}
+\end{equation}
+On the same event, if \(\widehat L_{\rm ACI}\le c\), then
+\begin{equation}
+\loss(\pihat)
+\le
+\eta e^c\left(
+\frac{8\Gctr\iota}{n}+\mathcal R_n
+\right).
+\label{eq:finite-local-rate}
+\end{equation}
+Here, \(\iota\) is the log term from the confidence level, and
+\(\mathcal R_n\ge0\) is a higher-order finite sample remainder. If every row
+in \(\widehat{\mathcal S}_h\) appears in a fixed positive fraction
+of the \(n\) trajectories and \(\eta\) is fixed, then
+\(\mathcal R_n=\widetilde O(n^{-2})\); otherwise, rarely visited non-target
+states in \(\widehat{\mathcal S}_h\) can prevent \(\widehat L_{\rm ACI}\) and
+\(\mathcal R_n\) from shrinking. Thus, under uniform row coverage, the policy
+loss is \(\widetilde O(\eta e^c\Gctr/n)\).
+\end{theorem}
+
+A larger \(\eta\) means weaker KL regularization, but it can also make the
+learned policy more sensitive to \(Q\)-errors. We fix a finite grid
+\(\mathcal G\) before observing the data, compute
+\(\widehat L_{\rm ACI}(\eta)\) for every \(\eta\in\mathcal G\), and choose
+\(\widehat\eta=\max\{\eta\in\mathcal G:\widehat L_{\rm ACI}(\eta)\le c\}\).
+This gives a conservative rule for choosing \(\eta\): select the largest
+candidate that passes the check. With confidence level \(\delta/|\mathcal G|\)
+across the grid, this heuristic certifies locality rather than minimizing
+regularized or unregularized loss.
+
+% === Section 5: Experiments ===
+\section{Experiments}
+
+Our experiments answer four questions.
+\begin{itemize}
+\item Does the policy loss decrease at the predicted \(1/n\) rate? We fix
+the MDP and \(\eta\), and vary \(n\).
+
+\item Is \(n\E[\loss(\pihat)]/\eta\) close to the predicted value
+\(\Gctr/2\)? We compare these two quantities across different MDPs.
+
+\item How do \(\Gctr\) and the policy loss grow with \(H\)? We vary \(H\)
+under several settings and test whether their growth ranges from nearly
+linear to nearly quadratic.
+
+\item Can the data based locality check guide the choice of \(\eta\)? We
+compare \(\widehat L_{\rm ACI}\) with
+\(B_\star(\Qhat-\Qstar)\) and examine how the largest passing \(\eta\)
+changes with the amount of offline data.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/exp1_sample_rate.pdf}
+\caption{Local log-log slope \(s(q)\) from \(q/2\) to \(q\) when varying
+(a)~horizon \(H\), (b)~state size \(|\cS|\), and (c)~action size \(|\cA|\).
+The horizontal dashed line marks the theoretical \(q^{-1}\) slope \(-1\).}
+\label{fig:exp-sample-rate}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/exp2_gamma_calibration.pdf}
+\caption{Comparison with the exact leading term across 40 MDPs. Left: the
+comparison at \(q=320\), where the dashed line is \(y=x\). Right: the fitted
+slope and its \(95\%\) confidence interval for each \(q\), where the dashed
+line is \(y=1\).}
+\label{fig:exp-gamma-calibration}
+\end{figure*}
+
+\subsection{Experimental Setup}
+
+We use randomly generated sparse tabular MDPs with horizon \(H\), state space
+\(\cS\), and action space \(\cA\). Their sizes are denoted by \(|\cS|\) and
+\(|\cA|\). For each row \((h,s,a)\), the transition distribution
+\(P_h(\cdot\mid s,a)\) is supported on \(d\) randomly selected next states.
+The reward mean \(r_h(s,a)\in[0,1]\) is generated randomly. On each visit,
+\(R_h=1\) with probability \(r_h(s,a)\) and \(R_h=0\) otherwise. The initial
+distribution \(\rho\) and reference policy \(\piref\) are uniform. Unless
+stated otherwise, the behavior policy \(\pi^{\rm beh}\) is also uniform. The
+values of \(H\), \(|\cS|\), \(|\cA|\), and \(d\) are specified separately for
+each experiment.
+
+Each offline dataset contains \(n\) independent trajectories generated by
+\(\pi^{\rm beh}\). The learner uses the samples collected at each row
+\((h,s,a)\) to compute \(\widehat r_h(s,a)\) and
+\(\widehat P_h(\cdot\mid s,a)\). It then applies the empirical soft Bellman
+equations in Section~3 to obtain \(\pihat\). After an MDP is generated, we
+keep \(P_h\), \(r_h\), \(\pi^{\rm beh}\), and \(\piref\) fixed. When \(n\)
+or \(\eta\) changes, only the offline dataset is resampled. Thus all
+comparisons use the same MDP.
+
+The true model is used only for evaluation. We use dynamic programming to
+compute \(\pistar\), \(\Gctr\), and \(\loss(\pihat)\). Thus the policy loss
+is evaluated exactly rather than estimated from additional trajectories.
+Neither the true model nor \(\Gctr\) is given to the learner. Each setting is
+repeated on independent offline datasets, and we report the mean and a
+\(95\%\) confidence interval.
+
+\subsection{Sample Size and the \(1/n\) Rate}
+
+We first test how the policy loss changes with the sample size. The base
+setting has \(H=32\), \(|\cS|=100\), \(|\cA|=10\), \(d=5\), and
+\(\eta=0.5\). We then change one quantity at a time while keeping the
+others at their base values: \(H\in\{64,128\}\),
+\(|\cS|\in\{50,200\}\), and \(|\cA|\in\{5,20\}\). We define
+\(q=n/(|\cS||\cA|)\), so that \(n=q|\cS||\cA|\). This puts settings with
+different state and action sizes on a comparable sample scale. We use
+\(q\in\{20,40,80,160,320,640\}\). For each of the seven settings, we
+generate 10 independent MDPs. For every MDP and value of \(q\), we generate
+five independent offline datasets, giving 50 runs at each point.
+
+To measure the rate, for each adjacent pair \(q/2\) and \(q\), we compute
+the local log-log slope
+\begin{equation}
+s(q)
+=
+\frac{
+\log\overline{\loss}(q)-\log\overline{\loss}(q/2)
+}{
+\log 2
+}.
+\label{eq:experimental-local-slope}
+\end{equation}
+A \(q^{-1}\) rate gives \(s(q)=-1\). Figure~\ref{fig:exp-sample-rate}
+shows that the loss follows \(q^{-1}\) across all seven settings. For the
+final interval, from \(q=320\) to \(q=640\), the slope ranges from
+\(-1.0034\) to \(-0.9998\). All seven \(95\%\) confidence intervals contain
+\(-1\) and lie within \([-1.0113,-0.9923]\). Thus the predicted \(1/n\) rate remains
+stable when the horizon, number of states, or number of actions changes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/exp3_persistence_scaling.pdf}
+\caption{Controlled horizon scaling. Left: mean policy loss as \(H\)
+increases; shaded bands are \(95\%\) confidence intervals. Right: fitted
+horizon exponents of the loss and \(\Gctr\); the dashed line is the
+\(1+\beta\) guide.}
+\label{fig:exp-horizon}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/exp4_locality_check.pdf}
+\caption{Experiment 4. Left: \(\widehat L_{\rm ACI}(\eta)\) for each
+\(q\) near the threshold one; the dashed line marks the threshold one.
+Right: the largest candidate \(\eta\) satisfying \(\widehat L_{\rm ACI}(\eta)\le 1\).
+Curves and bands in the left panel show medians and interquartile ranges
+over six datasets.}
+\label{fig:exp-locality}
+\end{figure*}
+
+\subsection{Testing the Exact Constant}
+
+We next test the exact constant in Theorem~1. We use \(H=32\),
+\(|\cS|=100\), \(|\cA|=10\), \(d=5\), and \(\eta=0.5\), and generate 40
+MDPs. To obtain different values of \(\Gctr\), we use four reward scales
+\(b_r\in\{0.05,0.15,0.30,0.45\}\), with 10 MDPs at each scale. The
+parameter \(b_r\) controls how much the reward means \(r_h(s,a)\) vary
+across state-action pairs; specifically,
+\(r_h(s,a)=\operatorname{clip}(0.5+b_r Z_h(s,a),0.1,0.9)\), where
+\(Z_h(s,a)\) are standardized Gaussian draws.
+For each MDP, we compute \(\Gctr\) from the true model only for evaluation.
+At each \(q\in\{40,80,160,320\}\), we generate five independent offline
+datasets and average their policy losses.
+
+To compare the two sides of Theorem~1, at each \(q\) we fit
+\(n\overline{\loss}_i/\eta=c_q\Gctr_i/2\) through the origin across the 40
+MDPs, where \(\overline{\loss}_i\) is the mean loss for MDP \(i\).
+Theorem~1 predicts \(c_q\to1\) as \(q\) grows. The left panel of
+Figure~\ref{fig:exp-gamma-calibration} compares the two quantities at
+\(q=320\), and the right panel reports \(c_q\) for all four values of
+\(q\). The fitted slope decreases from \(1.0284\) at \(q=40\) to
+\(1.0042\) at \(q=320\). At \(q=320\), its \(95\%\) confidence interval
+is \([1.0027,1.0057]\), and
+\(\operatorname{Corr}(x,y)^2=0.9995\). The near unit slope supports the
+exact constant, while the high squared correlation shows that \(\Gctr\)
+tracks the variation in policy loss across the 40 MDPs. In additional Base
+tests where \(\pi^{\rm beh}\) selects the highest-\(\Qstar\) action with
+probability \(p\in\{0.01,0.1,0.8\}\) and remaining actions uniformly, the rate
+slopes over \(q=320\to 640\) are \(-0.9982,-1.0013,-1.0029\) and the
+constant-fit slopes at \(q=320\) are \(1.0167,1.0048,1.0242\) (see Appendix~\ref{app:exp-nonuniform} for full results).
+
+\subsection{Controlled Horizon Scaling}
+
+We next test how \(\Gctr\) and the policy loss grow with \(H\). We
+construct a block MDP in which an unknown transition at the start of each
+block affects the next \(m\) rewards before the process resets. Changing
+\(m\) controls how long this transition affects future rewards. Each block
+has three stages.
+
+\textit{Branch.} At the first step, the action changes the probability of
+entering a high reward group or a low reward group. This random transition
+is unknown and must be estimated from the offline data.
+
+\textit{Hold.} For the next \(m\) steps, transitions stay inside the selected
+group and follow randomly generated sparse maps. Rewards are one in the high
+group and zero in the low group. Hence an error in the branch probability
+affects \(m\) later rewards.
+
+\textit{Reset.} After these \(m\) steps, both groups return to the same
+uniform start distribution. The previous branch error no longer affects
+later blocks.
+
+We use \(H\in\{32,48,64,96,128,192,256\}\) and
+\(\beta\in\{0,0.25,0.5,0.75,1\}\), and choose \(m\) as the integer nearest
+to \(4(H/32)^\beta\). Thus \(\beta\) controls how \(m\) grows with \(H\):
+\(\beta=0\) keeps \(m=4\), while \(\beta=1\) gives \(m=H/8\). The
+intermediate values give slower growth between these two cases. We set
+\(|\cS|=100\), \(|\cA|=10\), \(\eta=0.01\), and \(q=160\). Because
+\(q\), \(|\cS|\), and \(|\cA|\) are fixed, the sample size is the same for
+every \(H\). We generate 40 independent offline datasets for each pair
+\((\beta,H)\).
+
+Figure~\ref{fig:exp-horizon} shows the result. As \(\beta\) increases, the
+fitted horizon exponent of the loss is
+\(1.021,1.345,1.563,1.844,\) and \(2.095\). The corresponding exponents of
+\(\Gctr\) are \(1.024,1.342,1.561,1.847,\) and \(2.095\). Their largest
+difference is below \(0.004\). Moreover,
+\(2n\overline{\loss}/(\eta\Gctr)\) lies between \(0.9993\) and \(1.0152\)
+over the full grid.
+
+\subsection{Choosing \(\eta\) from Data}
+
+Finally, we test whether the data based locality check can guide the choice
+of \(\eta\). We use the Base setting with \(H=32\), \(|\cS|=100\),
+\(|\cA|=10\), and \(d=5\). We fix three MDPs. At each
+\(q\in\{20,40,80,160,320\}\), we generate two independent offline datasets
+for each MDP, giving six datasets in total. On every dataset, we evaluate 11
+candidate values of \(\eta\), ranging from \(10^{-5}\) to \(1\), and compute
+\(\widehat L_{\rm ACI}(\eta)\). We select the largest candidate satisfying
+\(\widehat L_{\rm ACI}(\eta)\le1\), following the rule proposed in the
+theory.
+
+Figure~\ref{fig:exp-locality} shows that, for a fixed \(\eta\),
+\(\widehat L_{\rm ACI}(\eta)\) decreases as \(q\) increases. The largest
+passing value is \(10^{-3}\) for \(q\in\{20,40,80\}\) and
+\(3\times10^{-3}\) for \(q\in\{160,320\}\). Thus more offline data permits
+a larger \(\eta\), and hence weaker KL regularization, while the local
+condition remains certified. Moreover, in all 330 evaluated
+dataset--\(\eta\) pairs,
+\(\widehat L_{\rm ACI}(\eta)\ge B_\star(\Qhat-\Qstar)\). Note that
+\(q\in\{20,40,80\}\) falls below the conservative sample-size threshold of
+Theorem~\ref{thm:finite-local}, so passing \(\widehat L_{\rm ACI}(\eta)\le 1\)
+at those sizes tests the locality condition itself rather than the full
+finite-sample loss bound.
+
+Overall, the experiments support the main theoretical results. The policy
+loss follows the predicted \(1/n\) rate, and \(\eta\Gctr/(2n)\) accurately
+predicts its leading value across different MDPs. The controlled MDPs
+further show that \(\Gctr\) tracks the change from nearly linear to nearly
+quadratic dependence on \(H\). Finally, the data based locality check
+becomes less restrictive as the sample size grows, providing a practical
+but conservative rule for choosing \(\eta\).
+
+% === Section 6: Conclusion ===
+\section{Conclusion}
+
+We established the exact \(1/n\) policy loss limit
+\(\lim_{n\to\infty}n\E_{\cD}[\loss(\pihat)]=\eta\Gctr/2\) for the empirical soft
+policy in offline KL regularized MDPs. For each fixed MDP that satisfies the
+coverage condition, the leading rate remains \(1/n\). Under constant coverage,
+however, \(\Gctr\) can grow linearly with \(H\) on some MDPs and quadratically
+in the worst case. For finite data, we provided a high probability loss bound
+and a locality check computed from the offline dataset. The check certifies the
+local KL condition and provides a conservative rule for choosing \(\eta\).
+Experiments support these results and the selection rule.
+
+\section*{Acknowledgments}
+This work was supported by the National Natural Science Foundation of China [62071154].
+
+\clearpage
+\appendix
+\section*{Appendix Overview}
+Appendix~\ref{app:setting} gives the notation and support-preservation properties used in the proofs.
+Appendix~\ref{app:section41} proves the exact $1/n$ Q-error and policy-loss limits in Section~4.1.
+Appendix~\ref{app:horizon} proves the horizon upper and minimax lower bounds in Section~4.2.
+Appendix~\ref{app:upper} proves the data-based locality check and the finite-sample fast-rate bound in Section~4.3.
+Appendix~\ref{app:experiments} gives the full experimental protocols, tables, diagnostics, and nonuniform behavior policy results for Section~5.
+
+\section{Additional Setup}
+\label{app:setting}
+
+This section prepares the proof of the exact rate. We show that, on a
+high probability count event, every row used by the optimal policy is
+observed. We also show that the interpolation between the true and empirical
+models stays within these rows. Thus the derivative and Taylor arguments in
+Appendix~\ref{app:section41} use only covered rows.
+
+Fix a row $x=(h,s,a)$. At this row, $(R_h,S_{h+1})$ has distribution
+$K_h(\cdot,\cdot\mid s,a)$, where $R_h\in[0,1]$. Let $r_x$ be the mean
+reward and let $P_x$ be the distribution of $S_{h+1}$. Given $x$, this joint
+distribution does not depend on the past. The reward and next state may be
+dependent.
+
+The initial state distribution is $\rho$. For any Markov policy $\pi$, write
+\[
+\nu_h^\pi(s)=\Prb_\pi(S_h=s),\qquad
+d_h^\pi(s,a)=\nu_h^\pi(s)\pi_h(a\mid s).
+\]
+
+The dataset contains $n$ independent trajectories with the same
+distribution. Each trajectory starts from $\rho$. The behavior policy may
+depend on the past. For $x=(h,s,a)$, let
+\[
+N_x=\sum_{i=1}^n\ind\{S_{i,h}=s,\ A_{i,h}=a\}.
+\]
+If $N_x>0$, define
+\begin{align*}
+\rhat_x
+&=\frac1{N_x}\sum_{i:S_{i,h}=s,\,A_{i,h}=a}R_{i,h},\\
+\Phat_x
+&=\frac1{N_x}\sum_{i:S_{i,h}=s,\,A_{i,h}=a}\delta_{S_{i,h+1}}.
+\end{align*}
+If $N_x=0$, set $\rhat_x=0$ and set $\Phat_x$ to a fixed probability
+distribution. We use
+\[
+\Xstar=\{x:d_x^\star>0\},\qquad
+\Xobs=\{x:N_x>0\}.
+\]
+
+\begin{lemma}[All target rows are observed]
+\label{lem:support}
+On
+\[
+\mathcal E_{N,\star}=\left\{N_x\ge\frac{n\mu_x}{2}
+\text{ for every }x\in\Xstar\right\},
+\]
+we have $\Xstar\subseteq\Xobs$. Moreover,
+\[
+\operatorname{supp}(\Phat_x)\subseteq\operatorname{supp}(P_x)
+\quad\text{for every observed }x
+\]
+almost surely. If $x=(h,s,a)\in\Xstar$, $h<H$, and
+$s'\in\operatorname{supp}(P_x)$, then $\nu_{h+1}^\star(s')>0$ and
+$(h+1,s',a')\in\Xstar$ for every $a'\in\Aref_{h+1}(s')$.
+\end{lemma}
+
+\begin{proof}
+On $\mathcal E_{N,\star}$, every row in $\Xstar$ has a positive count. Thus
+$\Xstar\subseteq\Xobs$. Every state in the support of $\Phat_x$ was sampled
+from $P_x$. Therefore
+$\operatorname{supp}(\Phat_x)\subseteq\operatorname{supp}(P_x)$.
+Finally, if $x=(h,s,a)\in\Xstar$ and $P_h(s'\mid s,a)>0$, then
+\[
+\nu_{h+1}^\star(s')
+\ge d_h^\star(s,a)P_h(s'\mid s,a)>0.
+\]
+The soft-optimal policy is positive on $\Aref_{h+1}(s')$. Hence
+$(h+1,s',a')\in\Xstar$ for every $a'\in\Aref_{h+1}(s')$.
+\end{proof}
+
+For $u\in[0,1]$, define the interpolated model $M_u$ by
+\[
+r_{u,x}=(1-u)r_x+u\rhat_x,
+\qquad
+P_{u,x}=(1-u)P_x+u\Phat_x.
+\]
+On the events in Lemma~\ref{lem:support}, the Bellman recursion for every
+$M_u$ stays inside $\Xstar$. Indeed, $P_x$, $\Phat_x$, and $P_{u,x}$ can
+reach only states that are reachable under $\pistar$. At each such state,
+all actions in $\Aref$ also give rows in $\Xstar$. The derivative and Taylor
+recursions therefore use only rows in $\Xstar$. Values outside $\Xstar$ do
+not affect the loss.
+
+At the fixed step of row $x$, each trajectory contributes one Bernoulli
+variable to $N_x$. Its success probability is $\mu_x$. The trajectories are
+independent, so $N_x\sim\operatorname{Binomial}(n,\mu_x)$. A Chernoff bound
+and a union bound give
+\begin{equation}
+\Prb(\mathcal E_{N,\star}^c)
+\le H|\cS||\cA|\exp\left\{-\frac{n}{8\Crow}\right\}.
+\label{eq:app-count}
+\end{equation}
+Here $\mu_x\ge1/\Crow$ for every $x\in\Xstar$.
+
+
+\section{Proof of the Exact \(1/n\) Rate}
+\label{app:section41}
+
+\subsection{KL Geometry}
+\label{app:geometry}
+
+Let $q_\pi$ be the trajectory distribution under policy $\pi$ and the true
+model. The quantity $\norm{\cdot}_{\rm ctr,\star}$ is zero for a Q-error
+that is the same for all reference supported actions at a state. It is
+therefore a seminorm on Q-errors. Section~\ref{app:influence} gives the
+corresponding normed space.
+
+\begin{lemma}[Regularized performance identity]
+\label{lem:performance}
+For every policy $\pi$ supported on $\Aref$, define
+$K_h^\pi(s)=\KL(\pi_h(\cdot\mid s)\|\pi_h^\star(\cdot\mid s))$. Then
+\begin{align}
+J_\eta(\pistar)-J_\eta(\pi)
+&=\frac1\eta\sum_{h=1}^H\E_{S_h\sim\nu_h^\pi}K_h^\pi(S_h)\nonumber\\
+&=\eta^{-1}\KL(q_\pi\|q_{\pistar}).
+\label{eq:app-performance}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+For $a\in\Aref_h(s)$, the soft-optimal policy formula gives
+\[
+\log\frac{\pi_h^\star(a\mid s)}{\pi_h^{\rm ref}(a\mid s)}
+=\eta(Q_h^\star(s,a)-V_h^\star(s)).
+\]
+For any action distribution $p$ supported on $\Aref_h(s)$, the definition of
+KL gives
+\begin{align*}
+V_h^\star(s)
+&=\E_{A\sim p}\left[Q_h^\star(s,A)
+-\eta^{-1}\log\frac{p(A)}{\pi_h^{\rm ref}(A\mid s)}\right]\\
+&\quad+\eta^{-1}\KL(p\|\pi_h^\star(\cdot\mid s)).
+\end{align*}
+Set $p=\pi_h$ and use $Q_h^\star=r_h+P_hV_{h+1}^\star$. Average over a
+trajectory generated by $\pi$ and sum over $h$. The value terms cancel,
+$\E V_1^\star(S_1)=J_\eta(\pistar)$, and $V_{H+1}^\star=0$. This proves the
+first identity. The policy $\pistar$ is positive on $\Aref$, so
+$q_\pi\ll q_{\pistar}$. The KL chain rule gives the second identity.
+\end{proof}
+
+\begin{lemma}[One-state exponential tilt]
+\label{lem:tilt}
+Let $p$ be an action distribution with support
+$\mathcal A_p=\{a:p(a)>0\}$. For $a\in\mathcal A_p$, define
+\[
+q(a)=\frac{p(a)e^{\eta e(a)}}{\E_{A\sim p}e^{\eta e(A)}}.
+\]
+Set $q(a)=0$ outside $\mathcal A_p$. With
+$b=\eta\spanop_{a\in\mathcal A_p} e(a)$, for every
+$a\in\mathcal A_p$,
+\begin{equation}
+e^{-b}\le\frac{q(a)}{p(a)}\le e^b,\qquad
+\KL(q\|p)\le\frac{\eta^2e^b}{2}\Var_p(e).
+\label{eq:app-tilt}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The denominator lies between
+$e^{\eta\min_{a\in\mathcal A_p} e(a)}$ and
+$e^{\eta\max_{a\in\mathcal A_p} e(a)}$. This proves the likelihood-ratio
+bounds. For the KL bound, let
+\[
+\psi(t)=\log\E_p e^{t\eta e(A)},\qquad
+p_t(a)=p(a)e^{t\eta e(a)-\psi(t)}.
+\]
+Then $\psi''(t)=\eta^2\Var_{p_t}(e)$ and
+\[
+\KL(q\|p)=\psi'(1)-\psi(1)=\int_0^1t\psi''(t)\,dt.
+\]
+Since $p_t/p\le e^b$,
+\[
+\Var_{p_t}(e)\le\E_{p_t}(e-\E_pe)^2\le e^b\Var_p(e).
+\]
+Integrating proves \eqref{eq:app-tilt}.
+\end{proof}
+
+\begin{lemma}[Quadratic expansion at the optimal policy]
+\label{lem:geometry-expansion}
+For any $e$, let $\pi_e$ be the reference weighted softmax of
+$\Qstar+e$, and let
+\[
+\norm{e}_{\infty,\star}
+=\max_{\substack{h,s:\nu_h^\star(s)>0\\a\in\Aref_h(s)}}
+\abs{e_h(s,a)}.
+\]
+For the fixed MDP, $H$, and $\eta$, there is a finite constant $C$ such
+that, whenever $\norm{e}_{\infty,\star}\le1$,
+\begin{equation}
+\left|
+J_\eta(\pistar)-J_\eta(\pi_e)
+-\frac{\eta}{2}\norm{e}_{\rm ctr,\star}^2
+\right|
+\le C\norm{e}_{\infty,\star}^3.
+\label{eq:app-geometry-expansion}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Only states with $\nu_h^\star(s)>0$ affect the trajectory law. Restrict $e$
+to these finitely many states and set $\alpha=\norm{e}_{\infty,\star}$. If
+$\alpha>0$, write $e=\alpha z$ with $\norm{z}_{\infty,\star}=1$. The result
+is immediate when $\alpha=0$. Let $\pi_{t e}$ be the softmax policy defined
+by $\Qstar+t e$, and let $q_t$ be its trajectory law. At $t=0$,
+\begin{align*}
+\left.\frac{d}{dt}\log q_t(\tau)\right|_{t=0}
+&=\eta\sum_{h=1}^H U_h,\\
+U_h&=e_h(S_h,A_h)
+-\E_{\pi_h^\star}[e_h(S_h,A)\mid S_h].
+\end{align*}
+Under $q_{\pistar}$, the variables $U_h$ are martingale differences. Their
+cross-time covariances are zero. Hence
+\begin{align*}
+\E_{q_{\pistar}}\left(\sum_hU_h\right)^2
+&=\sum_h\E_{S_h\sim\nu_h^\star}
+\Var_{A_h\sim\pi_h^\star}e_h(S_h,A_h)\\
+&=\norm{e}_{\rm ctr,\star}^2.
+\end{align*}
+Thus the quadratic term in the expansion of $\KL(q_t\|q_0)$ at $t=0$ is
+$t^2\eta^2\norm{e}_{\rm ctr,\star}^2/2$. It remains to bound the third-order
+term. Define
+$f_z(u)=\KL(q_{u z}\|q_0)$. On the compact set
+\[
+\{(u,z):0\le u\le1,\ \norm{z}_{\infty,\star}=1\},
+\]
+the trajectory probabilities on the common support are smooth and positive.
+Therefore,
+$\sup_{u,z}|f_z'''(u)|<\infty$. Taylor's theorem gives a remainder of at
+most $C_0\alpha^3$ at $u=\alpha$. The quadratic term is
+$\eta^2\norm{e}_{\rm ctr,\star}^2/2$. Lemma~\ref{lem:performance} divides
+the trajectory KL by $\eta$, which proves
+\eqref{eq:app-geometry-expansion}.
+\end{proof}
+
+\begin{theorem}[Policy loss from Q-error differences]
+\label{thm:app-geometry}
+For any $\Qhat$, let $\pihat$ be its corresponding reference weighted
+softmax policy. For $e=\Qhat-\Qstar$, define
+\[
+B_\star(e)=\eta\sum_{h=1}^H\max_{s:\nu_h^\star(s)>0}
+\spanop_{a\in\Aref_h(s)} e_h(s,a).
+\]
+Then
+\[
+J_\eta(\pistar)-J_\eta(\pihat)
+\le\frac{\eta e^{B_\star(e)}}2\norm{e}_{\rm ctr,\star}^2.
+\]
+\end{theorem}
+
+\begin{proof}
+The softmax formulas for $\pihat$ and $\pistar$ give
+\[
+\pihat_h(a\mid s)=
+\frac{\pi_h^\star(a\mid s)e^{\eta e_h(s,a)}}
+{\E_{A\sim\pi_h^\star(\cdot\mid s)}e^{\eta e_h(s,A)}}.
+\]
+Both policies have support $\Aref_h(s)$. Since they use the same initial
+distribution and transition kernels, they have the same reachable states:
+\[
+\nu_h^{\pihat}(s)>0
+\quad\Longleftrightarrow\quad
+\nu_h^\star(s)>0.
+\]
+Lemma~\ref{lem:tilt} bounds the action probability ratio at each step. Thus
+the probability ratio of any trajectory prefix before step $h$ is at most
+\[
+\exp\left\{\eta\sum_{j<h}\max_{s:\nu_j^\star(s)>0}
+\spanop_{a\in\Aref_j(s)} e_j(s,a)\right\}.
+\]
+Summing over prefixes gives the same bound for
+$\nu_h^{\pihat}(s)/\nu_h^\star(s)$. Apply Lemma~\ref{lem:tilt} once more to
+the policy KL in Lemma~\ref{lem:performance}. At each step, the exponent
+from the state distribution and the exponent from the current policy are at
+most $B_\star(e)$ in total. Summing over $h$ proves the result.
+\end{proof}
+
+\subsection{Soft Bellman Derivatives}
+\label{app:derivatives}
+
+Let $F(M)=Q_M^\star$. For $u\in[0,1]$, define
+$r^u=r+u\Delta r$, $P^u=P+u\Delta P$, and $M_u=(r^u,P^u)$. Write
+$Q^u,V^u,\pi^u$ for the optimal soft quantities in $M_u$. Differentiating
+the soft Bellman equations gives
+\begin{align}
+\dot Q_h^u&=\Delta r_h+\Delta P_hV_{h+1}^u+P_h^u\dot V_{h+1}^u,\label{eq:app-first-q}\\
+\dot V_h^u(s)&=\E_{a\sim\pi_h^u(\cdot\mid s)}\dot Q_h^u(s,a),\label{eq:app-first-v}\\
+\ddot Q_h^u&=2\Delta P_h\dot V_{h+1}^u+P_h^u\ddot V_{h+1}^u,\label{eq:app-second-q}\\
+\ddot V_h^u(s)&=\E_{a\sim\pi_h^u}\ddot Q_h^u(s,a)
++\eta\Var_{a\sim\pi_h^u}(\dot Q_h^u(s,a)).
+\label{eq:app-second-v}
+\end{align}
+All first and second derivatives are zero at step $H+1$.
+The factor two in \eqref{eq:app-second-q} comes from differentiating both
+$\Delta P_hV_{h+1}^u$ and $P_h^u\dot V_{h+1}^u$.
+
+Section~\ref{app:influence} uses the first derivatives to express the
+first-order Q-error. Section~\ref{app:asymptotic} bounds the Taylor
+remainder. Section~\ref{app:upper} uses both formulas in the finite sample
+proof.
+
+
+\subsection{Bellman Influence Across Actions}
+\label{app:influence}
+
+For functions $f$ and $g$ on the target support, define
+\begin{align*}
+\langle f,g\rangle_{\rm ctr,\star}
+&=\sum_{h=1}^H\E_{S_h\sim \nu_h^\star}\Bigl[\\[-4pt]
+&\quad\Cov_{A_h\sim\pi_h^\star}
+\big(f_h(S_h,A_h),g_h(S_h,A_h)\big)\Big].
+\end{align*}
+This form is zero for functions that are constant across actions. We treat
+two functions as the same when they differ only by such terms on the target
+support. This gives a finite-dimensional Hilbert space with squared norm
+$\sum_h\E_{S_h\sim\nu_h^\star}\Var_{A_h\sim\pi_h^\star}
+(f_h(S_h,A_h))$.
+
+For a row $x=(t,s,a)$, define
+\[
+p_{h,x}(s',a')=\Prb_{P,\pistar}(S_t=s,A_t=a\mid S_h=s',A_h=a').
+\]
+This is the probability of reaching row $x$ from $(s',a')$ at step $h$.
+Set $(g_x)_h=p_{h,x}$ for $h\le t$ and $(g_x)_h=0$ for $h>t$. Also define
+\begin{align}
+w_x&=\sum_{h=1}^t\E_{S_h\sim\nu_h^\star}
+\Var_{A_h\sim\pi_h^\star}p_{h,x}(S_h,A_h),\label{eq:app-w}\\
+\sigma_x^2&=\Var_{(R,S')\sim K_t(\cdot\mid s,a)}
+\bigl(R+V_{t+1}^\star(S')\bigr).
+\label{eq:app-sigma}
+\end{align}
+At step $t$, $(g_x)_t$ is the indicator of row $x$. At earlier steps,
+$(g_x)_h=P_h\overline g_{x,h+1}$, where
+$\overline g_{x,h+1}=\E_{\pi_{h+1}^\star}(g_x)_{h+1}$.
+
+\begin{lemma}[Linear Bellman influence]
+\label{lem:influence}
+For a signed perturbation $\Delta M=(\Delta r,\Delta P)$, set
+\[
+\xi_x=\Delta r_x+(\Delta P_xV_{t+1}^\star).
+\]
+Then
+\begin{equation}
+DF(M)[\Delta M]=\sum_x\xi_xg_x,
+\qquad
+\norm{g_x}_{\rm ctr,\star}^2=w_x.
+\label{eq:app-influence}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+At the true model, \eqref{eq:app-first-q}--\eqref{eq:app-first-v} give
+\[
+Z_h=\xi_h+P_h\overline Z_{h+1},\qquad
+\overline Z_h=\E_{\pi_h^\star}Z_h.
+\]
+Here $\xi_h(s,a)=\xi_{(h,s,a)}$.
+Applying this recursion backward gives
+\[
+Z_h(s,a)=\E_{P,\pistar}\left[
+\sum_{t=h}^H\xi_{X_t}\mid S_h=s,A_h=a\right].
+\]
+This proves the first identity in \eqref{eq:app-influence}. The definition of
+the norm and \eqref{eq:app-w} give the second.
+\end{proof}
+
+Thus $g_x$ gives the first-order Q-error caused by a unit Bellman-target
+error at row $x$. The quantity $w_x$ is the squared size of this error in
+$\norm{\cdot}_{\rm ctr,\star}$.
+
+\subsection{Concentration with Random Counts}
+\label{app:concentration}
+
+For trajectory $i$ at step $h$, let
+$X_{i,h}=(h,S_{i,h},A_{i,h})$ and set
+\[
+\zeta_{i,h}=R_{i,h}+V_{h+1}^\star(S_{i,h+1})-Q_h^\star(X_{i,h}).
+\]
+We reveal the data in the following order. Before any outcome at step $h$,
+reveal the current row $X_{i,h}$ for every trajectory. Let
+$\mathcal G_{h,0}$ contain these rows and all information from earlier
+steps. Thus all row counts at step $h$ are known. Next, let
+$\mathcal G_{h,i}$ add the first $i$ outcomes at step $h$. After all $n$
+outcomes, reveal the next-step behavior actions to form
+$\mathcal G_{h+1,0}$. Conditional on the current row and the past, the
+current outcome has distribution
+$K_h(\cdot,\cdot\mid S_{i,h},A_{i,h})$. Therefore,
+\begin{align*}
+\E[\zeta_{i,h}\mid\mathcal G_{h,i-1}]&=0,\\
+\E[\zeta_{i,h}^2\mid\mathcal G_{h,i-1}]&=\sigma_{X_{i,h}}^2,\\
+\abs{\zeta_{i,h}}&\le H-h+1.
+\end{align*}
+When every target support row has been observed,
+\begin{align}
+L_\star=DF(M)[\widehat M-M]
+&=\sum_x\left(\frac1{N_x}\sum_{i:X_{i,h}=x}\zeta_{i,h}\right)g_x\nonumber\\
+&=\sum_{h=1}^H\sum_{i=1}^n
+\frac{\zeta_{i,h}}{N_{X_{i,h}}}g_{X_{i,h}}.
+\label{eq:app-linear-sum}
+\end{align}
+If $x\notin\Xstar$, then $g_x$ is zero in this Hilbert space. Thus rows
+outside $\Xstar$ do not contribute.
+
+Under this reveal order, $N_{X_{i,h}}^{-1}$ and $g_{X_{i,h}}$ are known
+before the current outcome is revealed. Thus
+\[
+D_{i,h}=\frac{\zeta_{i,h}}{N_{X_{i,h}}}g_{X_{i,h}}
+\]
+is a Hilbert-space martingale difference. It appears only for an observed
+row, so $N_{X_{i,h}}\ge1$. Its total conditional variance is
+\begin{equation}
+\mathcal V_N
+=\sum_{x:N_x>0}\frac{\sigma_x^2w_x}{N_x}.
+\label{eq:app-qv}
+\end{equation}
+On $\mathcal E_{N,\star}$,
+\begin{equation}
+\mathcal V_N\le\frac{2\Gctr}{n},
+\qquad
+\norm{D_{i,h}}_{\rm ctr,\star}\le\frac{2H\Crow}{n}.
+\label{eq:app-vr}
+\end{equation}
+Indeed, $N_x\ge n\mu_x/2$ on this event. Moreover,
+Lemma~\ref{lem:visibility} gives
+$\norm{g_x}_{\rm ctr,\star}=\sqrt{w_x}\le1$.
+
+We use the following concentration inequality.
+
+\begin{lemma}[Hilbert-space Freedman inequality]
+\label{lem:hilbert-freedman}
+Let $(D_k,\mathcal F_k)$ be a finite Hilbert-space martingale-difference
+sequence. Assume $\norm{D_k}\le R$ almost surely and
+\[
+\sum_k\E[\norm{D_k}^2\mid\mathcal F_{k-1}]\le v,
+\]
+and let $\iota=\log(6/\delta)$. Then, with probability at least
+$1-\delta/3$,
+\begin{equation}
+\norm{\sum_kD_k}\le\sqrt{2v\iota}+\frac23R\iota.
+\label{eq:app-freedman}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Theorem 3.4 of \citet{pinelis1994optimum}, applied to a Hilbert space, gives
+\begin{align*}
+\Prb\left(\max_j\norm{S_j}\ge r\right)
+&\le2\exp\left\{-\frac{v}{R^2}h\left(\frac{Rr}{v}\right)\right\},\\
+h(u)&=(1+u)\log(1+u)-u.
+\end{align*}
+For $u\ge0$,
+\[
+h(u)\ge\frac{u^2}{2(1+u/3)}.
+\]
+To verify this bound, subtract its right-hand side from $h(u)$ and
+differentiate twice. The second derivative is
+\[
+\frac1{1+u}-\frac{27}{(u+3)^3}
+=\frac{u^2(u+9)}{(u+1)(u+3)^3}\ge0,
+\]
+which is nonnegative for $u\ge0$. The difference and its first derivative
+are both zero at $u=0$. Hence
+\[
+\Prb\left(\max_j\norm{S_j}\ge r\right)
+\le2\exp\left\{-\frac{r^2}{2(v+Rr/3)}\right\}.
+\]
+Setting the exponent to $\iota$ gives
+\[
+\frac{R\iota}{3}+\sqrt{2v\iota+\frac{R^2\iota^2}{9}}
+\le\sqrt{2v\iota}+\frac{2R\iota}{3},
+\]
+which proves \eqref{eq:app-freedman}. The cases $R=0$ or $v=0$ are
+immediate.
+\end{proof}
+
+\begin{theorem}[Concentration of the first-order model error]
+\label{thm:linear-concentration}
+Let $\iota=\log(6/\delta)$. If
+$n\ge8\Crow\log(3H|\cS||\cA|/\delta)$, then, with probability at least
+$1-2\delta/3$, the event $\mathcal E_{N,\star}$ holds and
+\begin{align}
+\norm{L_\star}_{\rm ctr,\star}
+&\le2\sqrt{\frac{\Gctr\iota}{n}}+\frac{4H\Crow\iota}{3n},
+\label{eq:app-linear-bound}\\
+\norm{L_\star}_{\rm ctr,\star}^2
+&\le\frac{8\Gctr\iota}{n}+\frac{32H^2\Crow^2\iota^2}{9n^2}.
+\label{eq:app-linear-square}
+\end{align}
+\end{theorem}
+
+\begin{proof}
+For each $h$, let $A_h$ be the event that the count bounds hold through step
+$h$. This event is known before the outcomes at step $h$ are revealed. Thus
+$\widetilde D_{i,h}=\ind\{A_h\}D_{i,h}$ is a valid stopped
+martingale-difference sequence. Its variance and range satisfy
+\eqref{eq:app-vr} on every sample path. Apply
+Lemma~\ref{lem:hilbert-freedman} with $v=2\Gctr/n$ and
+$R=2H\Crow/n$. On $\mathcal E_{N,\star}$, the stopped sum is the sum in
+\eqref{eq:app-linear-sum}. Equation~\eqref{eq:app-count} gives the second
+failure probability. Finally,
+$(a+b)^2\le2a^2+2b^2$ proves \eqref{eq:app-linear-square}.
+\end{proof}
+
+\subsection{Exact Limits}
+\label{app:asymptotic}
+
+\begin{theorem}[Fixed-instance Q-error variance and policy loss limits]
+\label{thm:app-asymptotic}
+Fix a finite MDP, a behavior distribution, and $\eta>0$. Assume that every
+$\Aref_h(s)$ is nonempty and that target support coverage holds. For the
+empirical soft Q-function and policy,
+\begin{align}
+\lim_{n\to\infty}
+n\,\E\norm{\Qhat-\Qstar}_{\rm ctr,\star}^2
+&=\Gctr,
+\label{eq:app-centered-error-limit}\\
+\lim_{n\to\infty}
+n\,\E[J_\eta(\pistar)-J_\eta(\pihat)]
+&=\frac{\eta}{2}\Gctr.
+\label{eq:app_policy_loss_limit}
+\end{align}
+\end{theorem}
+
+\begin{proof}
+The MDP, behavior distribution, reference policy, $H$, and $\eta$ are fixed
+in this proof. Constants may depend on them, but not on $n$. Since the target
+support is finite and covered,
+\[
+\mu_{\min}:=\min_{x\in\Xstar}\mu_x>0.
+\]
+Let
+\[
+\mathcal A_n
+=\bigcap_{x\in\Xstar}\{N_x\ge n\mu_x/2\}.
+\]
+A binomial Chernoff bound and a union bound give
+$\Prb(\mathcal A_n^c)\le C_0e^{-c_0n}$. In particular, every target row is
+observed on $\mathcal A_n$.
+
+\paragraph{Step 1: first-order expansion.}
+Collect the reward means and transition probabilities on $\Xstar$ into one
+finite vector. Let $\Delta_n=\widehat M-M$ on these rows, and let
+$F(M)=Q_M^\star$. Fix $x=(h,s,a)$. For trajectory $i$, let
+$I_{i,x}=\ind\{(S_h^i,A_h^i)=(s,a)\}$ and
+$\mathcal G_x=\sigma(I_{1,x},\ldots,I_{n,x})$. These indicators are known
+before the row-$x$ outcomes are drawn. Conditional on $\mathcal G_x$, the
+$N_x=\sum_i I_{i,x}$ selected outcomes are independent draws from
+$K_h(\cdot,\cdot\mid s,a)$. Since they are bounded,
+for $p\in\{2,3,4\}$ and $N_x>0$,
+\[
+\E\!\left[\norm{\widehat M_x-M_x}_\infty^p\mid\mathcal G_x\right]
+\le C_{p,x}N_x^{-p/2}.
+\]
+Since $N_x\sim\operatorname{Binomial}(n,\mu_x)$, split according to whether
+$N_x\ge n\mu_x/2$. A Chernoff bound gives
+\begin{align*}
+\E\!\left[\ind\{N_x>0\}N_x^{-p/2}\right]
+&=O(n^{-p/2}),\\
+\Prb(N_x=0)&\le e^{-n\mu_x}.
+\end{align*}
+The default estimates used when $N_x=0$ are bounded. Hence
+$\E\norm{\widehat M_x-M_x}_\infty^p=O(n^{-p/2})$. Since $\Xstar$ is finite
+and the maximum is bounded by the sum over rows,
+\begin{equation}
+\E\norm{\Delta_n}_\infty^p=O(n^{-p/2}).
+\label{eq:app-model-moments}
+\end{equation}
+This argument uses only visits to the current row. It does not condition on
+later row counts, which may depend on the current transition.
+
+On $\mathcal A_n$, Lemma~\ref{lem:support} keeps the Bellman recursion inside
+the target support. Restricted to this finite support, the soft Bellman map
+is three times continuously differentiable in the model rows. Taylor's
+theorem gives
+\begin{align}
+e_n&:=F(\widehat M)-F(M)=L_n+R_n,\nonumber\\
+L_n&=DF(M)[\Delta_n],
+\label{eq:app-asymptotic-taylor}
+\end{align}
+with $\norm{R_n}_{\infty,\star}\le C\norm{\Delta_n}_\infty^2$. On
+$\mathcal A_n^c$, define $R_n=e_n-L_n$. The empirical and true soft
+$Q$-values are bounded by $H$. The vector $\Delta_n$ and the fixed map
+$DF(M)$ are also bounded. Thus $e_n$, $L_n$, and $R_n$ are bounded by a
+constant on this event. Together with
+$\Prb(\mathcal A_n^c)\le C_0e^{-c_0n}$ and
+\eqref{eq:app-model-moments} gives
+\begin{align}
+\E\norm{L_n}_{\rm ctr,\star}^2&=O(n^{-1}),
+&\E\norm{R_n}_{\rm ctr,\star}^2&=O(n^{-2}),\nonumber\\
+\E\norm{e_n}_{\infty,\star}^3&=O(n^{-3/2}).
+\label{eq:app-asymptotic-remainder}
+\end{align}
+The same bounds hold for the observed-row sum in
+\eqref{eq:app-linear-sum}. It differs from $L_n$ only when some target row
+is not observed. This event has probability $O(e^{-c_0n})$.
+
+\paragraph{Step 2: limit of the first-order Q-error.}
+Use the increments from Section~\ref{app:concentration}, setting the
+increment to zero when a row is not visited. They are orthogonal
+Hilbert-space martingale differences. Therefore, \eqref{eq:app-qv} gives
+\begin{equation}
+\E\norm{L_n}_{\rm ctr,\star}^2
+=\sum_{x\in\Xstar}w_x\sigma_x^2
+\E\left[\frac{\ind\{N_x>0\}}{N_x}\right]
++O(e^{-c_0n}).
+\label{eq:app-asymptotic-energy}
+\end{equation}
+For a fixed row, $N_x\sim\operatorname{Binomial}(n,\mu_x)$. The law of large
+numbers and a Chernoff bound give
+\begin{equation}
+n\,\E\left[\frac{\ind\{N_x>0\}}{N_x}\right]
+\longrightarrow\frac1{\mu_x}.
+\label{eq:app-inverse-count-limit}
+\end{equation}
+On the high-count event, $n/N_x\to1/\mu_x$ and
+$n/N_x\le2/\mu_x$. The event $0<N_x<n\mu_x/2$ has exponentially small
+probability. Since the support is finite,
+\eqref{eq:app-asymptotic-energy}--\eqref{eq:app-inverse-count-limit}
+yield
+\begin{equation}
+n\,\E\norm{L_n}_{\rm ctr,\star}^2\longrightarrow\Gctr.
+\label{eq:app-influence-limit}
+\end{equation}
+Write $a_n=\E\norm{L_n}_{\rm ctr,\star}^2$,
+$b_n=\E\norm{R_n}_{\rm ctr,\star}^2$, and
+$c_n=\E\norm{e_n}_{\rm ctr,\star}^2$. By Cauchy--Schwarz and
+\eqref{eq:app-asymptotic-remainder},
+\begin{align*}
+|c_n-a_n|&\le2\sqrt{a_nb_n}+b_n\\
+&=O(n^{-3/2})+O(n^{-2})=o(n^{-1}).
+\end{align*}
+Together with \eqref{eq:app-influence-limit}, this proves
+\[
+n\,\E\norm{e_n}_{\rm ctr,\star}^2\longrightarrow\Gctr,
+\]
+which is \eqref{eq:app-centered-error-limit}.
+
+\paragraph{Step 3: policy loss.}
+Lemma~\ref{lem:geometry-expansion} gives, on
+$\{\norm{e_n}_{\infty,\star}\le1\}$,
+\[
+J_\eta(\pistar)-J_\eta(\pihat)
+=\frac{\eta}{2}\norm{e_n}_{\rm ctr,\star}^2
++O(\norm{e_n}_{\infty,\star}^3).
+\]
+On $\mathcal A_n$, the Bellman map on the target support has a bounded first
+derivative. Hence, for a finite constant $C_1$,
+\[
+\norm{e_n}_{\infty,\star}\le C_1\norm{\Delta_n}_\infty.
+\]
+The row-wise concentration used above and
+$\Prb(\mathcal A_n^c)\le C_0e^{-c_0n}$ give constants
+$C_2,c_2>0$ such that
+\begin{align*}
+\Prb(\norm{e_n}_{\infty,\star}>1)
+&\le \Prb(\mathcal A_n^c)
++\Prb(\norm{\Delta_n}_\infty>C_1^{-1},\mathcal A_n)\\
+&\le C_2e^{-c_2n}.
+\end{align*}
+For this fixed finite instance, the regularized loss is bounded. Thus the
+contribution of
+$\{\norm{e_n}_{\infty,\star}>1\}$ to expected loss is
+$O(e^{-c_2n})=o(n^{-1})$. Using
+\eqref{eq:app-asymptotic-remainder} and
+\eqref{eq:app-influence-limit} proves
+\[
+n\,\E[J_\eta(\pistar)-J_\eta(\pihat)]
+\longrightarrow\frac{\eta}{2}\Gctr.
+\]
+This proves \eqref{eq:app_policy_loss_limit}.
+\end{proof}
+
+
+
+\section{Horizon Dependence}
+\label{app:horizon}
+
+\subsection{Upper Bound}
+\label{app:parameter-bounds}
+
+\begin{lemma}[Reach weight]
+\label{lem:visibility}
+For every row $x$, $0\le w_x\le d_x^\star(1-d_x^\star)\le d_x^\star$.
+\end{lemma}
+
+\begin{proof}
+Under $q_{\pistar}$, let $Z_x=\ind\{S_t=s,A_t=a\}$. Reveal the trajectory in
+the order $S_1,A_1,S_2,A_2,\ldots$. In the Doob martingale for $Z_x$,
+revealing $A_h$ gives the increment
+\[
+p_{h,x}(S_h,A_h)
+-\E_{A\sim\pi_h^\star(\cdot\mid S_h)}p_{h,x}(S_h,A).
+\]
+Its squared $L_2$ norm is the step-$h$ term in $w_x$. The Doob increments
+are orthogonal, and the action increments are only part of them. Hence
+\[
+w_x\le\Var(Z_x)=d_x^\star(1-d_x^\star).
+\]
+\end{proof}
+
+\begin{lemma}[Soft total variance]
+\label{lem:total-variance}
+With $Y_h^\star=R_h+V_{h+1}^\star(S_{h+1})$,
+\begin{equation}
+\sum_{h=1}^H\E_{X_h\sim d_h^\star}\Var(Y_h^\star\mid X_h)
+=\sum_xd_x^\star\sigma_x^2\le H^2.
+\label{eq:app-total-variance}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Following the reference policy incurs zero KL penalty and gives nonnegative
+reward, so $V_{h+1}^\star\ge0$. For any policy, the KL penalty is subtracted
+and each remaining reward is at most one. Thus $V_{h+1}^\star\le H-h$.
+Since $0\le R_h\le1$,
+\[
+(Y_h^\star)^2\le(V_{h+1}^\star(S_{h+1}))^2+(2(H-h)+1)R_h.
+\]
+Let
+$c_h(s)=\eta^{-1}\KL(\pi_h^\star(\cdot\mid s)
+\|\pi_h^{\rm ref}(\cdot\mid s))$. The soft variational identity gives
+\[
+\E_{A\sim\pi_h^\star}Q_h^\star(s,A)=V_h^\star(s)+c_h(s).
+\]
+Since $V_h^\star(s)\ge0$ and $c_h(s)\ge0$, Jensen's inequality gives
+$\E_{\pi_h^\star}(Q_h^\star)^2\ge(V_h^\star)^2$. Hence,
+\begin{align*}
+\sum_h\E\Var(Y_h^\star\mid X_h)
+&=\sum_h\E[(Y_h^\star)^2-(Q_h^\star(X_h))^2]\\
+&\le\sum_h\E[V_{h+1}^\star(S_{h+1})^2]\\
+&\quad-\sum_h\E[V_h^\star(S_h)^2]\\
+&\quad+\sum_h(2(H-h)+1)\E R_h\\
+&\le\sum_{h=1}^H(2(H-h)+1)\\
+&=H^2.
+\end{align*}
+The first two sums cancel across steps under the optimal trajectory law.
+\end{proof}
+
+Lemmas~\ref{lem:visibility}--\ref{lem:total-variance} prove
+\[
+\Dctr=\sum_xw_x\sigma_x^2
+\le\sum_xd_x^\star\sigma_x^2\le H^2.
+\]
+Lemma~\ref{lem:visibility} also shows that $w_x>0$ implies $d_x^\star>0$.
+Target support coverage gives
+$1\le\mu_x^{-1}\le\Crow$ for every contributing row. Therefore,
+\begin{align*}
+\Dctr&\le\Gctr\le\Crow\Dctr=\Crow H\kvis,\\
+0&\le\kvis\le H.
+\end{align*}
+This proves Proposition~3.
+
+\paragraph{Two special cases.}
+When $H=1$, the vector $g_x$ is an action indicator and $w_x$ contains only
+the current-action term. Thus $\Gctr$ reduces to the one-step parameter for
+reward-error variance across actions. An error shared by every
+reference supported action at one state has zero variance across actions.
+It can change the estimated value, but it causes no first-order policy loss.
+If one uncertain
+transition controls rewards for the next $m$ steps, its Bellman-target
+variance can be of order $m^2$, which gives $\kvis=\Theta(m)$ in the reset
+construction.
+
+The coefficient $\Csp$ cannot replace $\Crow$ in the general bound. To see
+this, consider a one-step problem with many actions, equal reward means,
+constant reward variance, and uniform behavior and reference policies. Then
+$d_x^\star=\mu_x$, so $\Csp=1$, but $\Gctr=\Theta(|\cA|)$. The exact
+$\Gctr$ may still be much smaller than $\Crow H\kvis$ because it uses the
+sampling probability and variance of each row separately.
+
+\subsection{Lower Bound: One Block}
+\label{app:lower}
+
+We first use one block in which one transition affects all later rewards.
+We then join several blocks with resets. Set $\Delta=1/(8\sqrt n)$, so the
+two models become closer as $n$ grows. The one-block result applies to every
+offline learner, including randomized learners. The reset-block result
+applies to learners that return time dependent Markov policies.
+
+There is one decision state $d$ at step 1. The states $g$ and $b$ are used
+at steps $2,\ldots,H$. There are two actions, $a\in\{-1,+1\}$. For
+$\theta\in\{-1,+1\}$, only the following transition is unknown:
+\[
+P_\theta(g\mid d,a)=\frac12+\frac{\theta a\Delta}{2},\qquad
+P_\theta(b\mid d,a)=\frac12-\frac{\theta a\Delta}{2}.
+\]
+After step 1, $g$ and $b$ are absorbing. The reward is 0 at step 1, 1 in
+$g$, and 0 in $b$. Both actions have the same effect after step 1. The
+behavior and reference policies are uniform. The rewards are known and
+deterministic.
+
+At step two, $V_2^\star(g)=H-1$ and $V_2^\star(b)=0$. Let
+$\gamma=\eta(H-1)\Delta$. Then
+\begin{align*}
+p_\theta&:=\pi_{\theta,1}^\star(+1\mid d)
+=\frac1{1+e^{-\theta\gamma}},\\
+d&:=p_+-\frac12=\frac12\tanh(\gamma/2).
+\end{align*}
+Let $\mathbb P_\theta$ be the distribution of one offline trajectory. Then
+\[
+\KL(\mathbb P_+\|\mathbb P_-)
+=\Delta\log\frac{1+\Delta}{1-\Delta}\le4\Delta^2
+\]
+for $\Delta\le1/2$. With $\Delta=1/(8\sqrt n)$, the KL divergence between
+the two datasets is at most $1/16$. Pinsker's inequality gives
+$\TV(\mathbb P_+^n,\mathbb P_-^n)<1/4$.
+
+\begin{theorem}[One-block lower bound]
+\label{thm:one-block-lower}
+If $n\ge\eta^2(H-1)^2/64$, then every offline learner satisfies
+\[
+\sup_{\theta\in\{-1,+1\}}
+\E_\theta[\loss(\widehat\pi)]
+\ge\frac3{16384}\frac{\eta(H-1)^2}{n}.
+\]
+\end{theorem}
+
+\begin{proof}
+For a realized dataset and learner randomization, let
+$q=\widehat\pi_1(+1\mid d)$. Lemma~\ref{lem:performance} and the
+nonnegativity of later KL terms give
+\[
+\loss(\widehat\pi)\ge\eta^{-1}\kl(q\|p_\theta)
+\ge\frac2\eta(q-p_\theta)^2.
+\]
+Estimate $\theta=+1$ when $q\ge1/2$. If this estimate is wrong, then
+$\abs{q-p_\theta}\ge d$. Le Cam's inequality gives
+\[
+\frac12\sum_\theta\E_\theta(q-p_\theta)^2
+\ge\frac{d^2}{2}(1-\TV(\mathbb P_+^n,\mathbb P_-^n)).
+\]
+The condition on $n$ implies $\gamma\le1$. Since
+$\tanh(\gamma/2)\ge\gamma/4$, we have $d\ge\gamma/8$. Thus the average loss
+is at least
+\[
+\frac{d^2}{\eta}
+\bigl(1-\TV(\mathbb P_+^n,\mathbb P_-^n)\bigr)
+\ge\frac{3\gamma^2}{256\eta}
+=\frac3{16384}\frac{\eta(H-1)^2}{n}.
+\]
+The supremum is at least the average.
+\end{proof}
+
+At step 1, the behavior visits each action with probability $1/2$. At later
+steps, it visits each reachable state-action row with probability $1/4$.
+Thus $\Crow=4$. Also,
+$\Csp=2p_+=1+\tanh(\gamma/2)\in[1,2]$. Only the two decision rows have
+random Bellman targets. For each row,
+\[
+\sigma_x^2=(H-1)^2\frac{1-\Delta^2}{4},\qquad
+w_x=p_+(1-p_+).
+\]
+Summing the two decision-row contributions gives
+\[
+\frac3{32}(H-1)^2\le\Gctr\le\frac14(H-1)^2,
+\]
+where $p_+(1-p_+)\in[1/8,1/4]$ and $1-\Delta^2\ge3/4$.
+The behavior occupancy of each decision row is $1/2$, so
+$\Dctr=\Gctr/2$. Hence $\kvis=\Theta(H)$, and the lower risk is a constant
+multiple of $\eta\Gctr/n$.
+
+\subsection{Several Reset Blocks}
+
+Let $H=K(m+1)$. Block $k$ starts with a decision that depends on an unknown
+bit $\theta_k$. Action $a$ enters a good branch with probability
+$1/2+\theta_ka\Delta/2$ and a bad branch otherwise. The branch lasts for
+$m$ reward steps. The good branch pays one, and the bad branch pays zero.
+Both branches then return to the next decision step. The transition kernels
+may depend on time, so all blocks can use the same three states. The behavior
+and reference policies are uniform.
+
+The optimal action probability at block $k$ is
+\[
+\pi_{\theta,k}^\star(+1)=\frac1{1+e^{-\theta_k\gamma_m}},
+\qquad\gamma_m=\eta m\Delta.
+\]
+Every decision state is reached with probability one. Thus the performance
+identity contains one Bernoulli KL term per block.
+
+\begin{theorem}[Reset-block lower bound]
+\label{thm:reset-lower}
+Let $\Delta=1/(8\sqrt n)$ and $n\ge\eta^2m^2/64$. Every learner that returns
+a time dependent Markov policy satisfies
+\[
+\sup_{\theta\in\{-1,+1\}^K}\E_\theta[\loss(\widehat\pi)]
+\ge\frac3{16384}\frac{\eta Km^2}{n}.
+\]
+Moreover, $\Crow=4$, $\Csp\in[1,2]$,
+\begin{align*}
+\frac3{32}Km^2&\le\Gctr\le\frac14Km^2,\\
+\frac3{64}Km^2&\le\Dctr\le\frac18Km^2,
+&\kvis&=\Theta(m).
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+If two parameter vectors differ only in bit $k$, their data distributions
+differ only in block $k$. The one-bit calculation gives total variation
+less than $1/4$. Estimate each bit from whether the learned probability of
+action $+1$ is at least $1/2$. Assouad's inequality gives
+\[
+\frac1{2^K}\sum_\theta\sum_{k=1}^K
+\Prb_\theta(\widehat\theta_k\ne\theta_k)
+\ge\frac K2(1-1/4)=\frac{3K}{8}.
+\]
+Since $\gamma_m\le1$, a wrong bit gives squared error at least
+$(\gamma_m/8)^2$ in the action probability. Bernoulli Pinsker and the exact
+performance identity give
+\[
+\frac1{2^K}\sum_\theta\E_\theta[\loss]
+\ge\frac2\eta\left(\frac{\gamma_m}{8}\right)^2\frac{3K}{8}
+=\frac3{16384}\frac{\eta Km^2}{n}.
+\]
+The behavior occupancy is $1/2$ at decision rows and $1/4$ at branch rows.
+Hence $\Crow=4$ and
+$\Csp=2(1+e^{-\gamma_m})^{-1}\in[1,2]$. Only decision rows have random
+targets. A reset removes any effect from an earlier block on the chance of
+reaching a later block. Thus each decision-row weight is only the
+current-action term $p_m(1-p_m)$. Apply the one-block calculation to all
+$K$ blocks to obtain the stated bounds on $\Gctr$ and
+$\Dctr=\Gctr/2$. Finally, $H=K(m+1)$ gives
+$\kvis=\Theta(m^2/(m+1))=\Theta(m)$.
+\end{proof}
+
+For this family, $\Crow=4$ and the lower bound is
+$\Omega(\eta\Crow H\kvis/n)$. Thus it matches the upper bound in $H$. It
+does not match the sufficient sample threshold or the general dependence on
+coverage. If $H$ is not divisible by $m+1$, add fixed zero-reward steps; this
+changes only constants.
+
+
+
+\section{Data Based Locality Check}
+\label{app:upper}
+
+The proof has four steps. First, we build a confidence set for each observed
+row. Second, we use these sets in the soft Bellman equations to bound the
+unknown Q-error. Third, these Q-error bounds give the locality check. Last,
+we combine the first-order concentration bound with a Taylor remainder bound
+to obtain the finite sample result.
+
+\subsection{Confidence Sets for Each Row}
+\label{app:confidence-sets}
+
+Fix $\delta\in(0,1)$ and set
+\[
+\ell_r=\log\frac{4H|\cS||\cA|}{\delta},
+\qquad
+\ell_p=|\cS|\log2+\ell_r.
+\]
+For every observed row $x=(h,s,a)$ with $a\in\Aref_h(s)$, define
+\begin{equation}
+\beta_x^r=\min\left\{1,\sqrt{\frac{\ell_r}{2N_x}}\right\},
+\qquad
+\beta_x^p=\min\left\{2,\sqrt{\frac{2\ell_p}{N_x}}\right\}.
+\label{eq:app-aci-radii}
+\end{equation}
+Let $\mathcal E_{\rm ACI}$ be the event
+\[
+\abs{\rhat_x-r_x}\le\beta_x^r,
+\qquad
+\norm{\Phat_x-P_x}_1\le\beta_x^p
+\]
+for every observed row in the reference support. Fix a step $h$ and
+condition on its current rows. The row counts are then fixed, and the
+outcomes in each row are independent draws from its kernel. Hoeffding's
+inequality bounds each reward error. The multinomial $L_1$ inequality of
+\citet{weissman2003inequalities} bounds each transition error. A union bound
+over rows and steps gives
+\begin{equation}
+\Prb(\mathcal E_{\rm ACI})\ge1-\delta.
+\label{eq:app-aci-event}
+\end{equation}
+The clipping in \eqref{eq:app-aci-radii} is valid because a reward error is
+at most 1 and the $L_1$ distance between two probability vectors is at most
+2. This argument does not require the reward and next state to be
+independent.
+
+For every observed row in the reference support, put
+\[
+\underline r_x=\max\{0,\rhat_x-\beta_x^r\},\qquad
+\overline r_x=\min\{1,\rhat_x+\beta_x^r\},
+\]
+and
+\[
+\mathcal C_x^p
+=\{p\in\Delta(\cS):\norm{p-\Phat_x}_1\le\beta_x^p\}.
+\]
+Define the states with all reference supported actions observed by
+\begin{equation}
+\widehat{\mathcal S}_h
+=\left\{s:N_{(h,s,a)}>0\text{ for every }a\in\Aref_h(s)\right\}.
+\label{eq:app-complete-states}
+\end{equation}
+We compute Q-intervals only at states in $\widehat{\mathcal S}_h$.
+
+For a vector $v$, write
+\[
+\mathsf L_x(v)=\inf_{p\in\mathcal C_x^p}p^\top v,
+\qquad
+\mathsf U_x(v)=\sup_{p\in\mathcal C_x^p}p^\top v.
+\]
+These extrema can be computed by moving at most $\beta_x^p/2$ probability
+mass. For the maximum, move mass from smaller to larger entries of $v$. For
+the minimum, reverse the order. An exchange argument proves this rule.
+
+\subsection{Bellman Intervals}
+\label{app:robust-bellman}
+
+Initialize $\underline V_{H+1}=\overline V_{H+1}=0$. For
+$s\in\widehat{\mathcal S}_h$, compute the Q-intervals for
+$a\in\Aref_h(s)$ backward:
+\begin{align}
+\underline Q_h(s,a)
+&=\underline r_x+\mathsf L_x(\underline V_{h+1}),\nonumber\\
+\overline Q_h(s,a)
+&=\overline r_x+\mathsf U_x(\overline V_{h+1}),\nonumber\\
+\underline V_h(s)
+&=\eta^{-1}\log\sum_{a\in\Aref_h(s)}\pi_h^{\rm ref}(a\mid s)
+e^{\eta\underline Q_h(s,a)},\nonumber\\
+\overline V_h(s)
+&=\eta^{-1}\log\sum_{a\in\Aref_h(s)}\pi_h^{\rm ref}(a\mid s)
+e^{\eta\overline Q_h(s,a)}.
+\label{eq:app-robust-bellman}
+\end{align}
+For $s\notin\widehat{\mathcal S}_h$, set
+\begin{equation}
+\underline V_h(s)=0,
+\qquad
+\overline V_h(s)=H-h+1.
+\label{eq:app-coarse-value-interval}
+\end{equation}
+Both the true and empirical soft values lie in this interval because rewards
+are in $[0,1]$.
+
+\begin{lemma}[Robust Bellman containment]
+\label{lem:app-bellman-containment}
+On $\mathcal E_{\rm ACI}$, for every $h$, $s\in\widehat{\mathcal S}_h$,
+and $a\in\Aref_h(s)$,
+\begin{align*}
+\underline Q_h(s,a)&\le Q_h^\star(s,a)\le\overline Q_h(s,a).
+\end{align*}
+For every $h,s$,
+\[
+\underline V_h(s)\le V_h^\star(s)\le\overline V_h(s).
+\]
+The same Q- and V-intervals contain the corresponding empirical soft values
+$\Qhat,\Vhat$ wherever the Q-intervals are defined.
+\end{lemma}
+
+\begin{proof}
+The claim holds at $H+1$. Suppose it holds at $h+1$. If
+$s\notin\widehat{\mathcal S}_h$, the V-bound follows from
+\eqref{eq:app-coarse-value-interval}. If
+$s\in\widehat{\mathcal S}_h$, every row in the reference support at $s$ is
+observed. On $\mathcal E_{\rm ACI}$,
+$r_x\in[\underline r_x,\overline r_x]$ and $P_x\in\mathcal C_x^p$, so
+\[
+\underline r_x+\inf_{p\in\mathcal C_x^p}p^\top\underline V_{h+1}
+\le r_x+P_x^\top V_{h+1}^\star
+\le\overline r_x+\sup_{p\in\mathcal C_x^p}p^\top\overline V_{h+1}.
+\]
+The weighted log-sum-exp is increasing in every Q-value. This proves the
+V-bound and completes the induction. Also, $\rhat_x$ lies in its reward
+interval and $\Phat_x\in\mathcal C_x^p$. Thus the same intervals contain
+$\Qhat$ and $\Vhat$ wherever they are defined. This last statement does not
+require $\mathcal E_{\rm ACI}$.
+\end{proof}
+
+\subsection{Locality Check}
+\label{app:locality-certificate}
+
+Let $e=\Qhat-\Qstar$. For $s\in\widehat{\mathcal S}_h$, define
+\begin{align*}
+\underline e_h(s,a)&=\Qhat_h(s,a)-\overline Q_h(s,a),\\
+\overline e_h(s,a)&=\Qhat_h(s,a)-\underline Q_h(s,a).
+\end{align*}
+Put
+\begin{align*}
+W_h(s)&=\max_{a\in\Aref_h(s)}\overline e_h(s,a)
+-\min_{a\in\Aref_h(s)}\underline e_h(s,a),\\
+w_h&=\max_{s\in\widehat{\mathcal S}_h}W_h(s).
+\end{align*}
+If $\widehat{\mathcal S}_h$ is empty, set $w_h=+\infty$. On
+$\mathcal E_{\rm ACI}$, Lemma~\ref{lem:app-bellman-containment} gives
+$e_h(s,a)\in[\underline e_h(s,a),\overline e_h(s,a)]$. Consequently,
+\begin{equation}
+\spanop_{a\in\Aref_h(s)} e_h(s,a)\le W_h(s),
+\label{eq:app-aci-locality}
+\end{equation}
+Define
+\begin{equation}
+\widehat L_{\rm ACI}:=\eta\sum_{h=1}^Hw_h.
+\label{eq:app-aci-definition}
+\end{equation}
+Let $\mathcal S_h^\star=\{s:\nu_h^\star(s)>0\}$. On
+$\mathcal E_{N,\star}$, every state in $\mathcal S_h^\star$ belongs to
+$\widehat{\mathcal S}_h$. This holds because $\pistar$ is positive on
+$\Aref_h(s)$, so all corresponding rows are in $\Xstar$ and are observed.
+Hence, on
+$\mathcal E_{\rm ACI}\cap\mathcal E_{N,\star}$,
+\begin{equation}
+B_\star(e)
+\le\eta\sum_{h=1}^H\max_{s\in\mathcal S_h^\star}W_h(s)
+\le\widehat L_{\rm ACI}.
+\label{eq:app-aci-locality-bound}
+\end{equation}
+Thus $\widehat L_{\rm ACI}$ is a data based upper bound on the unknown
+quantity $B_\star(e)$. Rows outside the target support do not affect the
+validity of this bound.
+
+\subsection{Taylor Remainder}
+\label{app:finite-remainder}
+
+For every layer, define
+\[
+\widehat\epsilon_h^r
+=\max_{s\in\widehat{\mathcal S}_h,\,a\in\Aref_h(s)}\beta_{h,s,a}^r,
+\qquad
+\widehat\epsilon_h^p
+=\max_{s\in\widehat{\mathcal S}_h,\,a\in\Aref_h(s)}\beta_{h,s,a}^p,
+\]
+and set both values to $+\infty$ if $\widehat{\mathcal S}_h$ is empty. Define
+\begin{align*}
+\widehat a_{H+1}&=0,
+&\widehat a_h
+&=\widehat\epsilon_h^r+\frac{H-h}{2}\widehat\epsilon_h^p
++\widehat a_{h+1},\\
+\widehat t_{H+1}&=0,
+&\widehat t_h
+&=\widehat t_{h+1}
++2\widehat\epsilon_h^p\widehat a_{h+1}
++\eta\widehat a_{h+1}^2.
+\end{align*}
+Write $\Delta r=\rhat-r$ and $\Delta P=\Phat-P$. For $u\in[0,1]$, define
+$M_u=(r+u\Delta r,P+u\Delta P)$, with soft-optimal quantities $Q^u,V^u$.
+On
+$\mathcal E_{\rm ACI}\cap\mathcal E_{N,\star}$, for every
+$s\in\mathcal S_h^\star$ and $a\in\Aref_h(s)$,
+\begin{equation}
+\abs{\Delta r_h(s,a)}\le\widehat\epsilon_h^r,
+\qquad
+\norm{\Delta P_h(\cdot\mid s,a)}_1\le\widehat\epsilon_h^p.
+\label{eq:app-row-radii}
+\end{equation}
+The derivative recursion on the target support uses only rows in that
+support. Every $M_u$ is a valid model, so $0\le V_{h+1}^u\le H-h$. Each row
+of $\Delta P_h$ has total mass zero. The span--total-variation inequality
+therefore gives
+\[
+\abs{(\Delta P_hV_{h+1}^u)(s,a)}
+\le\frac{H-h}{2}\widehat\epsilon_h^p.
+\]
+Equations~\eqref{eq:app-first-q}--\eqref{eq:app-first-v} and backward
+induction then give, for every $u$,
+\begin{equation}
+\max_{s\in\mathcal S_h^\star,\,a\in\Aref_h(s)}
+\abs{\dot Q_h^u(s,a)}\le\widehat a_h.
+\label{eq:app-first-derivative-bound}
+\end{equation}
+
+For the second derivative,
+$\spanop_s\dot V_{h+1}^u(s)\le2\widehat a_{h+1}$ on the reachable support.
+The same inequality gives
+\[
+\max_{s\in\mathcal S_h^\star,\,a\in\Aref_h(s)}
+\abs{(\Delta P_h\dot V_{h+1}^u)(s,a)}
+\le\widehat\epsilon_h^p\widehat a_{h+1}.
+\]
+Moreover,
+\[
+\Var_{a\sim\pi_h^u(\cdot\mid s)}(\dot Q_h^u(s,a))
+\le\widehat a_h^2.
+\]
+Equations~\eqref{eq:app-second-q}--\eqref{eq:app-second-v} and backward
+induction give
+\begin{equation}
+\max_{s\in\mathcal S_h^\star,\,a\in\Aref_h(s)}
+\abs{\ddot Q_h^u(s,a)}\le\widehat t_h.
+\label{eq:app-second-derivative-bound}
+\end{equation}
+
+Let $L_\star=DF(M)[\widehat M-M]$ and let
+$R=\Qhat-\Qstar-L_\star$ be the Taylor remainder. Then
+\[
+R_h=\int_0^1(1-u)\ddot Q_h^u\,du,
+\]
+so $\abs{R_h(s,a)}\le\widehat t_h/2$ on the target support. Therefore,
+$\spanop_{a\in\Aref_h(s)}R_h(s,a)\le\widehat t_h$. Popoviciu's inequality
+then gives
+\begin{equation}
+\norm{R}_{\rm ctr,\star}^2
+\le\frac14\sum_{h=1}^H\widehat t_h^2.
+\label{eq:app-remainder-bound}
+\end{equation}
+
+With $\iota=\log(6/\delta)$, define
+\begin{equation}
+\mathcal R_n
+:=\frac{32H^2\Crow^2\iota^2}{9n^2}
++\frac14\sum_{h=1}^H\widehat t_h^2.
+\label{eq:app-main-remainder}
+\end{equation}
+
+\subsection{Finite Sample Bound}
+\label{app:finite-bound}
+
+\begin{theorem}[Finite sample fast rate under the locality check]
+\label{thm:app-finite-local}
+Assume target support coverage and
+\[
+n\ge8\Crow\log\frac{3H|\cS||\cA|}{\delta}.
+\]
+Set $\iota=\log(6/\delta)$ and construct the row confidence sets with
+failure probability $\delta/3$. With probability at least $1-\delta$,
+$B_\star(\Qhat-\Qstar)\le\widehat L_{\rm ACI}$. If, on this event,
+$\widehat L_{\rm ACI}\le c$, then
+\begin{equation}
+\loss(\pihat)
+\le\eta e^c\left[
+\frac{8\Gctr\iota}{n}
++\mathcal R_n
+\right].
+\label{eq:app-finite-local-rate}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+The row confidence event satisfies
+$\Prb(\mathcal E_{\rm ACI})\ge1-\delta/3$.
+Under the stated sample size condition,
+Theorem~\ref{thm:linear-concentration} gives, with probability at least
+$1-2\delta/3$,
+\begin{equation}
+\norm{L_\star}_{\rm ctr,\star}^2
+\le\frac{8\Gctr\iota}{n}
++\frac{32H^2\Crow^2\iota^2}{9n^2}.
+\label{eq:app-linear-square-recall}
+\end{equation}
+The event in Theorem~\ref{thm:linear-concentration} includes
+$\mathcal E_{N,\star}$. Its intersection with $\mathcal E_{\rm ACI}$ has
+probability at least $1-\delta$. On this intersection,
+\eqref{eq:app-aci-locality-bound} gives
+$B_\star(e)\le\widehat L_{\rm ACI}$. If
+$\widehat L_{\rm ACI}\le c$, Theorem~\ref{thm:app-geometry} and
+$\norm{L_\star+R}^2\le2\norm{L_\star}^2+2\norm R^2$ give
+\begin{align*}
+\loss(\pihat)
+&\le\frac{\eta e^c}{2}\norm{L_\star+R}_{\rm ctr,\star}^2\\
+&\le\eta e^c\left[
+\frac{8\Gctr\iota}{n}+\mathcal R_n
+\right].
+\end{align*}
+This is \eqref{eq:app-finite-local-rate}.
+\end{proof}
+
+Let $\mathcal G$ be a finite grid chosen before the data are observed. Apply
+the theorem at level $\delta/|\mathcal G|$ to each grid point. A union bound
+shows that all grid points satisfy the theorem together with probability at
+least $1-\delta$. The guarantee therefore remains valid after choosing the
+largest $\eta\in\mathcal G$ that passes the locality check. This rule checks
+the local condition; it does not claim to minimize the true loss.
+
+
+\section{Experiment Details}
+\label{app:experiments}
+
+\subsection{Common Protocol}
+\label{app:experiment-common}
+
+Experiments 1, 2, and 4 use random sparse tabular MDPs. The initial state
+distribution, behavior policy, and reference policy are uniform. At each
+step $h$, we draw one standard normal value for each state-action pair. We
+center and rescale these values, and denote the result by $Z_h(s,a)$. The
+reward mean is
+\[
+r_h(s,a)=\operatorname{clip}\bigl(0.5+b_rZ_h(s,a),0.1,0.9\bigr).
+\]
+Each observed reward is Bernoulli with this mean.
+
+For each step and action, we draw $d$ random successor permutations. Their
+weights follow $\operatorname{Dirichlet}(1.5,\ldots,1.5)$ and are shared
+across current states. Each transition matrix is therefore doubly
+stochastic. The state distribution remains uniform under the behavior
+policy, and
+\[
+n=q|\cS||\cA|
+\]
+gives $q$ expected visits to each state-action row at every step.
+
+We fixed the design after a separate pilot run. The reported results do not
+use the pilot seeds. Experiments 1, 2, and 4 use the base setting
+\begin{align*}
+H&=32,& |\cS|&=100,& |\cA|&=10,\\
+d&=5,& \eta&=0.5.
+\end{align*}
+The full design is:
+\begin{center}
+\small
+\begin{tabular}{lrrl}
+\toprule
+Exp. & MDPs & Repeats & Grid\\
+\midrule
+1 & 10/setting & 5 & $q=20,\ldots,640$\\
+2 & 40 & 5 & $q\in\{40,80,160,320\}$\\
+3 & 1 controlled & 40 & 5 values of $\beta$, 7 horizons\\
+4 & 3 Base MDPs & 2 & $q\in\{20,40,80,160,320\}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Experiments 1 and 2 use 2000 hierarchical bootstrap samples with seed
+2026071604. Each bootstrap sample first selects MDPs and then selects
+datasets within those MDPs. Experiment 3 uses 5000 bootstrap samples with
+seed 2026071703. It resamples the 40 datasets while keeping the seven
+horizons paired. Experiment 4 reports medians and interquartile ranges over
+six independent MDP--dataset pairs.
+
+\subsection{Experiment 1: Sample Size and the \(1/n\) Rate}
+\label{app:exp1}
+
+Besides the base setting, Experiment 1 uses $H=64$, $H=128$,
+$|\cS|=50$, $|\cS|=200$, $|\cA|=5$, and $|\cA|=20$, changing one
+quantity at a time. For every setting, $q\in\{20,40,80,160,320,640\}$.
+For each setting, we generate 10 MDPs and five datasets per MDP. This gives
+50 runs at each value of $q$.
+
+The local slopes over the final interval $q=320$ to $640$ are:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Setting & Slope & $95\%$ confidence interval\\
+\midrule
+Base & $-1.0017$ & $[-1.0080,-0.9956]$\\
+$H=64$ & $-1.0020$ & $[-1.0051,-0.9985]$\\
+$H=128$ & $-1.0025$ & $[-1.0058,-0.9990]$\\
+$|\cS|=50$ & $-1.0024$ & $[-1.0109,-0.9945]$\\
+$|\cS|=200$ & $-0.9998$ & $[-1.0041,-0.9957]$\\
+$|\cA|=5$ & $-1.0021$ & $[-1.0113,-0.9923]$\\
+$|\cA|=20$ & $-1.0034$ & $[-1.0069,-0.9999]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Experiment 2: The Exact Leading Constant}
+\label{app:exp2}
+
+Experiment 2 uses
+$b_r\in\{0.05,0.15,0.30,0.45\}$. A larger $b_r$ gives a wider range of
+reward means before clipping. We generate 10 MDPs for each value. For
+every MDP and each $q\in\{40,80,160,320\}$, we draw five independent
+datasets. The results are:
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rcccc}
+\toprule
+$q$ & Slope & 95\% CI & $\operatorname{Corr}(x,y)^2$ & Median ratio\\
+\midrule
+40 & 1.0284 & [1.0268, 1.0301] & 0.9995 & 1.0283\\
+80 & 1.0131 & [1.0113, 1.0149] & 0.9992 & 1.0124\\
+160 & 1.0066 & [1.0051, 1.0082] & 0.9994 & 1.0067\\
+320 & 1.0042 & [1.0027, 1.0057] & 0.9995 & 1.0041\\
+\bottomrule
+\end{tabular}
+\end{center}
+For each $q$, we fit a line through the origin between $\Gctr/2$ and
+$n\overline{\loss}/\eta$. The table reports its slope,
+$\operatorname{Corr}(x,y)^2$, and the
+median of $2n\overline{\loss}/(\eta\Gctr)$.
+
+\subsection{Experiment 3: Controlled Horizon Scaling}
+\label{app:exp3}
+
+Experiment 3 uses a block MDP. We split the 100 states
+into two groups $\cS^-$ and $\cS^+$ of equal size. Each block starts with a
+branch step. We randomly assign 10 equally spaced scores
+$z(a)\in[-1,1]$ to the actions and set
+\[
+\Prb(S_{h+1}\in\cS^+\mid S_h=s,A_h=a)=\frac12+0.15z(a).
+\]
+The remaining probability goes to $\cS^-$. Within each group, the next state
+is chosen so that the state distribution stays uniform.
+
+The branch step is followed by $m$ reward steps. The process stays in the
+selected group, and actions do not affect its transitions. The reward is 1
+in $\cS^+$ and 0 in $\cS^-$. After $m$ rewards, both groups reset to the
+same uniform distribution and a new block starts. Thus the branch choice
+affects $m$ later rewards, except in the last truncated block.
+
+For $\beta\in\{0,0.25,0.5,0.75,1\}$, the persistence length is
+\[
+m_\beta(H)=\left\lfloor4(H/32)^\beta+\frac12\right\rfloor.
+\]
+We clip this value to $[1,H-1]$, although no clipping occurs on the chosen
+grid. In particular, $m_0(H)=4$ and $m_1(H)=H/8$. We use
+\begin{align*}
+H&\in\{32,48,64,96,128,192,256\},\\
+q&=160,&\eta&=0.01.
+\end{align*}
+For each pair $(\beta,H)$, 40 independent offline datasets are generated.
+The same 40 seeds are used across the seven horizons at each $\beta$. Every
+dataset contains $n=160{,}000$ trajectories.
+
+For each $\beta$, we fit one log--log slope to the mean loss over the seven
+horizons:
+\begin{center}
+\begin{tabular}{rccc}
+\toprule
+$\beta$ & Loss slope & 95\% CI & $\Gctr$ slope\\
+\midrule
+0    & 1.0214 & [1.0195, 1.0234] & 1.0237\\
+0.25 & 1.3455 & [1.3434, 1.3475] & 1.3419\\
+0.50 & 1.5627 & [1.5601, 1.5654] & 1.5610\\
+0.75 & 1.8445 & [1.8421, 1.8470] & 1.8469\\
+1    & 2.0950 & [2.0921, 2.0978] & 2.0946\\
+\bottomrule
+\end{tabular}
+\end{center}
+Across all 35 pairs $(\beta,H)$, the mean ratio
+$2n\overline{\loss}/(\eta\Gctr)$ lies in
+$[0.9993,1.0152]$. The largest true locality
+quantity over all 1400 datasets is 0.5932. Every row is observed, and the
+minimum row count is 93.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/exp3_persistence_diagnostics.pdf}
+\caption{Additional diagnostics for Experiment 3. Left: $\Gctr$ across
+horizons. Right: the normalized ratio
+$2n\overline{\loss}/(\eta\Gctr)$; the dashed line is one.}
+\label{fig:app-exp3-diagnostics}
+\end{figure*}
+
+\subsection{Experiment 4: Data Based Locality Check}
+\label{app:exp4}
+
+Experiment 4 uses three independently generated base MDPs and two datasets
+per MDP at each $q\in\{20,40,80,160,320\}$. We use the fixed 11-point grid
+\begin{align*}
+\eta\in\{&10^{-5},3\!\times\!10^{-5},10^{-4},3\!\times\!10^{-4},10^{-3},\\
+&3\!\times\!10^{-3},10^{-2},3\!\times\!10^{-2},10^{-1},
+3\!\times\!10^{-1},1\}.
+\end{align*}
+For a given dataset, all grid points use the same empirical model and row
+confidence sets, with $\delta=0.05$. We choose $\widehat\eta$ as the largest
+grid point with $\widehat L_{\rm ACI}\le1$. To evaluate this rule, we also
+compute $\eta_{B_\star}$ from the true model. It is the largest grid point
+with $B_\star(\Qhat-\Qstar)\le1$. The learner does not use this quantity.
+
+Table~\ref{tab:app-exp4-v21} reports medians over the six MDP--dataset pairs
+at each $q$. The last two columns are evaluated at $\widehat\eta$.
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{@{}rccrr@{}}
+\toprule
+$q$ & $\widehat\eta$ & $\eta_{B_\star}$ &
+$\widehat L_{\rm ACI}$ & $B_\star(e)$\\
+\midrule
+20  & $10^{-3}$ & $3\!\times\!10^{-2}$ & 0.5467 & 0.01994\\
+40  & $10^{-3}$ & $3\!\times\!10^{-2}$ & 0.5053 & 0.01353\\
+80  & $10^{-3}$ & $10^{-1}$ & 0.4070 & 0.009405\\
+160 & $3\!\times\!10^{-3}$ & $10^{-1}$ & 0.9059 & 0.01997\\
+320 & $3\!\times\!10^{-3}$ & $10^{-1}$ & 0.6533 & 0.01405\\
+\bottomrule
+\end{tabular}
+\caption{Locality checks in Experiment 4. The true model is used only to
+compute the benchmark $\eta_{B_\star}$ and $B_\star(e)$.}
+\label{tab:app-exp4-v21}
+\end{table*}
+
+All state-action rows are observed, and the row confidence event holds for
+all 30 datasets. On these datasets, every Q interval contains the true
+Q-value and
+$B_\star(\Qhat-\Qstar)\le\widehat L_{\rm ACI}$ at every grid point.
+
+
+\subsection{Nonuniform Behavior Policy Tests}
+\label{app:exp-nonuniform}
+
+To test robustness under distribution mismatch between the behavior policy and
+the regularized optimal policy, we run additional experiments in the Base setup
+($H=32$, $|\cS|=100$, $|\cA|=10$, $d=5$, $\eta=0.5$, uniform $\piref$) with
+nonuniform behavior policies $\pi^{\rm beh}$. At each state and step, let
+$a_h^\star(s)\in\arg\max_{a\in\cA} Q_h^\star(s,a)$ denote an action with the
+highest true soft $Q$-value. We define $\pi_h^{\rm beh}(\cdot\mid s)$ to select
+$a_h^\star(s)$ with probability $p\in\{0.01,0.1,0.8\}$ and distribute the
+remaining probability $1-p$ uniformly over the other $|\cA|-1=9$ actions
+(noting that $p=0.1$ recovers uniform action selection, $p=0.01$ severely
+under-samples the highest-$Q^\star$ action relative to $\pistar$, and $p=0.8$
+heavily concentrates samples on $a_h^\star(s)$ while leaving each remaining
+action at probability $0.2/9\approx 0.0222$).
+
+Table~\ref{tab:app-nonuniform} reports the local log--log rate slopes over the
+tail interval $q=320\to 640$ and the through-origin constant-fit slopes $c_q$
+(fitting $n\overline{\loss}_i/\eta = c_q\Gctr_i/2$ across the 40 MDPs of the
+Experiment~2 protocol) at $q=320$. Across all three coverage regimes, the
+empirical rate remains tightly concentrated around $-1$ and the fitted constant
+slope at $q=320$ remains close to $1$.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Behavior $p$ on $a_h^\star(s)$ & Rate ($320\to 640$) & Slope $c_{320}$\\
+\midrule
+$0.01$ (under-covered) & $-0.9982$ & $1.0167$\\
+$0.10$ (uniform)       & $-1.0013$ & $1.0048$\\
+$0.80$ (concentrated)  & $-1.0029$ & $1.0242$\\
+\bottomrule
+\end{tabular}
+\caption{Rate slopes and constant-fit slopes under nonuniform behavior policies
+in the Base setup (theoretical predictions: $-1$ and $1$).}
+\label{tab:app-nonuniform}
+\end{table}
+
+When finite-sample coverage on high-influence target rows is small ($p=0.01$),
+higher-order finite-sample remainders decay more slowly before reaching the
+asymptotic regime: across $q\in\{40,80,160,320\}$ at $p=0.01$, the constant-fit
+slopes $c_q$ decrease monotonically through $1.2440$, $1.1028$, $1.0403$, and
+$1.0167$, confirming that insufficient finite-sample coverage delays the
+asymptotic approximation while larger sample sizes restore accurate agreement
+with $\eta\Gctr/(2n)$.
+
+
+\bibliography{references}
+\end{document}

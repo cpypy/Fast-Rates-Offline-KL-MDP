@@ -1,0 +1,161 @@
+\begin{thebibliography}{24}
+\providecommand{\natexlab}[1]{#1}
+
+\bibitem[{Chen et~al.(2026)Chen, Zhang, Liu, Xie, Liu, and
+  Jiang}]{chen2026markovgames}
+Chen, C.; Zhang, Y.; Liu, X.; Xie, Z.; Liu, S.~D.; and Jiang, N. 2026.
+\newblock Offline two-player zero-sum {Markov} games with {KL} regularization.
+\newblock arXiv:2605.13025.
+
+\bibitem[{Fujimoto and Gu(2021)}]{fujimoto2021td3bc}
+Fujimoto, S.; and Gu, S.~S. 2021.
+\newblock A minimalist approach to offline reinforcement learning.
+\newblock \emph{Advances in Neural Information Processing Systems}, 34:
+  20132--20145.
+
+\bibitem[{Fujimoto, Meger, and Precup(2019)}]{fujimoto2019bcq}
+Fujimoto, S.; Meger, D.; and Precup, D. 2019.
+\newblock Off-policy deep reinforcement learning without exploration.
+\newblock In \emph{International Conference on Machine Learning}, 2052--2062.
+  PMLR.
+
+\bibitem[{Geist, Scherrer, and Pietquin(2019)}]{geist2019regularized}
+Geist, M.; Scherrer, B.; and Pietquin, O. 2019.
+\newblock A theory of regularized {Markov} decision processes.
+\newblock In \emph{International Conference on Machine Learning}, 2160--2169.
+  PMLR.
+
+\bibitem[{Hu, Kallus, and Uehara(2025)}]{hu2025fast}
+Hu, Y.; Kallus, N.; and Uehara, M. 2025.
+\newblock Fast rates for the regret of offline reinforcement learning.
+\newblock \emph{Mathematics of Operations Research}, 50(1): 633--655.
+
+\bibitem[{Ji et~al.(2026)Ji, Di, Zhao, Zhao, and Gu}]{ji2026optimal}
+Ji, K.; Di, Q.; Zhao, H.; Zhao, Q.; and Gu, Q. 2026.
+\newblock On the Optimal Sample Complexity of Offline Multi-Armed Bandits with
+  {KL} Regularization.
+\newblock arXiv:2605.02141.
+
+\bibitem[{Jin, Yang, and Wang(2021)}]{jin2021pessimism}
+Jin, Y.; Yang, Z.; and Wang, Z. 2021.
+\newblock Is pessimism provably efficient for offline {RL}?
+\newblock In \emph{International Conference on Machine Learning}, 5084--5096.
+  PMLR.
+
+\bibitem[{Kumar et~al.(2020)Kumar, Zhou, Tucker, and Levine}]{kumar2020cql}
+Kumar, A.; Zhou, A.; Tucker, G.; and Levine, S. 2020.
+\newblock Conservative {Q}-learning for offline reinforcement learning.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33:
+  1179--1191.
+
+\bibitem[{Li et~al.(2024)Li, Shi, Chen, Chi, and Wei}]{li2024modelbased}
+Li, G.; Shi, L.; Chen, Y.; Chi, Y.; and Wei, Y. 2024.
+\newblock Settling the sample complexity of model-based offline reinforcement
+  learning.
+\newblock \emph{The Annals of Statistics}, 52(1): 233--260.
+
+\bibitem[{Liu, Snyder, and Wei(2026)}]{liu2026partialcoverage}
+Liu, H.; Snyder, B.; and Wei, C.-Y. 2026.
+\newblock On the Complexity of Offline Reinforcement Learning with
+  {$Q^\star$}-Approximation and Partial Coverage.
+\newblock arXiv:2602.12107.
+
+\bibitem[{Neu, Jonsson, and G{\'o}mez(2017)}]{neu2017unified}
+Neu, G.; Jonsson, A.; and G{\'o}mez, V. 2017.
+\newblock A unified view of entropy-regularized {Markov} decision processes.
+\newblock arXiv:1705.07798.
+
+\bibitem[{Ouyang et~al.(2022)Ouyang, Wu, Jiang, Almeida, Wainwright, Mishkin,
+  Zhang, Agarwal, Slama, Ray et~al.}]{ouyang2022training}
+Ouyang, L.; Wu, J.; Jiang, X.; Almeida, D.; Wainwright, C.; Mishkin, P.; Zhang,
+  C.; Agarwal, S.; Slama, K.; Ray, A.; et~al. 2022.
+\newblock Training language models to follow instructions with human feedback.
+\newblock \emph{Advances in Neural Information Processing Systems}, 35:
+  27730--27744.
+
+\bibitem[{Pinelis(1994)}]{pinelis1994optimum}
+Pinelis, I. 1994.
+\newblock Optimum bounds for the distributions of martingales in {Banach}
+  spaces.
+\newblock \emph{The Annals of Probability}, 22(4): 1679--1706.
+
+\bibitem[{Rafailov et~al.(2023)Rafailov, Sharma, Mitchell, Manning, Ermon, and
+  Finn}]{rafailov2023direct}
+Rafailov, R.; Sharma, A.; Mitchell, E.; Manning, C.~D.; Ermon, S.; and Finn, C.
+  2023.
+\newblock Direct preference optimization: Your language model is secretly a
+  reward model.
+\newblock \emph{Advances in Neural Information Processing Systems}, 36:
+  53728--53741.
+
+\bibitem[{Shi et~al.(2022)Shi, Li, Wei, Chen, and Chi}]{shi2022pessimistic}
+Shi, L.; Li, G.; Wei, Y.; Chen, Y.; and Chi, Y. 2022.
+\newblock Pessimistic {Q}-learning for offline reinforcement learning: Towards
+  optimal sample complexity.
+\newblock In \emph{International Conference on Machine Learning}, 19967--20025.
+  PMLR.
+
+\bibitem[{Uehara et~al.(2023)Uehara, Kallus, Lee, and
+  Sun}]{uehara2023minimaxsoftq}
+Uehara, M.; Kallus, N.; Lee, J.~D.; and Sun, W. 2023.
+\newblock Offline minimax soft-{Q}-learning under realizability and partial
+  coverage.
+\newblock \emph{Advances in Neural Information Processing Systems}, 36:
+  12797--12809.
+
+\bibitem[{Vieillard et~al.(2020)Vieillard, Kozuno, Scherrer, Pietquin, Munos,
+  and Geist}]{vieillard2020leverage}
+Vieillard, N.; Kozuno, T.; Scherrer, B.; Pietquin, O.; Munos, R.; and Geist, M.
+  2020.
+\newblock Leverage the average: an analysis of {KL} regularization in
+  reinforcement learning.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33:
+  12163--12174.
+
+\bibitem[{Weissman et~al.(2003)Weissman, Ordentlich, Seroussi, Verd{\'u}, and
+  Weinberger}]{weissman2003inequalities}
+Weissman, T.; Ordentlich, E.; Seroussi, G.; Verd{\'u}, S.; and Weinberger,
+  M.~J. 2003.
+\newblock Inequalities for the {L1} Deviation of the Empirical Distribution.
+\newblock Technical Report HPL-2003-97 (R.1), Hewlett-Packard Laboratories,
+  Palo Alto, California.
+
+\bibitem[{Yin and Wang(2021)}]{yin2021instance}
+Yin, M.; and Wang, Y.-X. 2021.
+\newblock Towards instance-optimal offline reinforcement learning with
+  pessimism.
+\newblock \emph{Advances in Neural Information Processing Systems}, 34:
+  4065--4078.
+
+\bibitem[{Zhan et~al.(2022)Zhan, Huang, Huang, Jiang, and
+  Lee}]{zhan2022singlepolicy}
+Zhan, W.; Huang, B.; Huang, A.; Jiang, N.; and Lee, J. 2022.
+\newblock Offline reinforcement learning with realizability and single policy
+  concentrability.
+\newblock In \emph{Conference on Learning Theory}, 2730--2775. PMLR.
+
+\bibitem[{Zhang, Chen, and Jiang(2026)}]{zhang2026beyondpessimism}
+Zhang, Y.; Chen, C.; and Jiang, N. 2026.
+\newblock Beyond pessimism: Offline learning in {KL} regularized games.
+\newblock arXiv:2604.06738.
+
+\bibitem[{Zhao et~al.(2025{\natexlab{a}})Zhao, Ye, Gu, and
+  Zhang}]{zhao2024sharp}
+Zhao, H.; Ye, C.; Gu, Q.; and Zhang, T. 2025{\natexlab{a}}.
+\newblock Sharp Analysis for {KL} Regularized Contextual Bandits and {RLHF}.
+\newblock arXiv:2411.04625.
+
+\bibitem[{Zhao et~al.(2026)Zhao, Ji, Zhao, and Gu}]{zhao2026forwardkl}
+Zhao, Q.; Ji, K.; Zhao, H.; and Gu, Q. 2026.
+\newblock Fast Rates for Offline Contextual Bandits with Forward-{KL}
+  Regularization under Single Policy Concentrability.
+\newblock arXiv:2605.09214.
+
+\bibitem[{Zhao et~al.(2025{\natexlab{b}})Zhao, Ji, Zhao, Zhang, and
+  Gu}]{zhao2026sharpfdiv}
+Zhao, Q.; Ji, K.; Zhao, H.; Zhang, T.; and Gu, Q. 2025{\natexlab{b}}.
+\newblock Towards a Sharp Analysis of Offline Policy Learning for
+  {$f$}-Divergence-Regularized Contextual Bandits.
+\newblock arXiv:2502.06051.
+
+\end{thebibliography}
